@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
@@ -33,6 +33,10 @@ const zapierKey = randomBytes(32).toString('hex');
 const twilioToken = randomBytes(32).toString('hex');
 const publicOrigin = 'https://keystone.example.test';
 const inboundNumber = '+12125550199';
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const telnyxPublicKey = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
+const smsSent = [];
+const telnyxQuestion = 'Can we tour the property tomorrow?';
 const db = new pg.Pool({ connectionString: databaseUrl });
 const smsBody = 'Is the backyard fully fenced?';
 const googleProfiles = { ['new-' + batch]: googleEmail, ['link-' + batch]: ownerEmail, ['existing-' + batch]: otherEmail };
@@ -76,6 +80,13 @@ before(async () => {
       res.end(JSON.stringify({ data: { id: 'email-fixture', status: 'queued' } }));
       return;
     }
+    if (req.url === '/v2/messages') {
+      assert.equal(req.method, 'POST');
+      assert.equal(req.headers.authorization, 'Bearer telnyx-test-fixture');
+      smsSent.push(request);
+      res.end(JSON.stringify({ data: { id: 'outbound-' + batch } }));
+      return;
+    }
     providerCalls++;
     const reply = { reply: 'Yes, the backyard is fenced.', memoryIds: [], photoIds: [], readyToBook: false };
     assert.equal(req.url, '/v1/chat/completions');
@@ -96,6 +107,7 @@ before(async () => {
       ZAPIER_LEAD_OWNER_EMAIL: ownerEmail, ZAPIER_ZILLOW_WEBHOOK_KEY: zapierKey, ZAPIER_STREETEASY_WEBHOOK_KEY: zapierKey,
       OPENAI_API_KEY: 'local-fixture', OPENAI_BASE_URL: providerOrigin + '/v1',
       TELNYX_API_KEY: 'telnyx-test-fixture', TELNYX_FROM_EMAIL: 'keystone@example.test',
+      TELNYX_BASE_URL: providerOrigin + '/v2', TELNYX_PHONE_NUMBER: inboundNumber, TELNYX_PUBLIC_KEY: telnyxPublicKey,
       SMS_OWNER_EMAIL: ownerEmail, TWILIO_INBOUND_NUMBER: inboundNumber, TWILIO_AUTH_TOKEN: twilioToken,
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -286,7 +298,37 @@ test('imports concurrent deliveries, supports review and keeps one set of notes'
   await request('/api/leads/' + streetEasy.data.leadId, { cookie: owner.cookie, status: 404 });
 });
 
-test('stores signed inbound SMS once, drafts replies, and rejects unavailable delivery', async () => {
+function sendTelnyxWebhook({
+  id = randomUUID(), eventType = 'message.received', text = telnyxQuestion, from = contacts.phone,
+  to = inboundNumber, signed = true, status = 204, timestamp = Math.floor(Date.now() / 1000),
+} = {}) {
+  const body = JSON.stringify({ data: { event_type: eventType, payload: {
+    id, text, from: { phone_number: from }, to: [{ phone_number: to }],
+  } } }, null, 2);
+  const signature = sign(null, Buffer.from(timestamp + '|' + body), privateKey).toString('base64');
+  return post('/webhook/telnyx/sms', body, status, undefined, {
+    'telnyx-timestamp': String(timestamp),
+    ...(signed ? { 'telnyx-signature-ed25519': signature } : {}),
+  });
+}
+
+test('accepts signed Telnyx SMS once and ignores events outside the configured number and lead owner', async () => {
+  const id = randomUUID();
+  await sendTelnyxWebhook({ signed: false, status: 403 });
+  await sendTelnyxWebhook({ timestamp: Math.floor(Date.now() / 1000) - 600, status: 403 });
+  await sendTelnyxWebhook({ to: '+12125550100' });
+  await sendTelnyxWebhook({ from: '+12125550102' });
+  await sendTelnyxWebhook({ eventType: 'message.finalized' });
+  await Promise.all([sendTelnyxWebhook({ id }), sendTelnyxWebhook({ id }), sendTelnyxWebhook({ id })]);
+
+  const { data } = await request('/api/messages', { cookie: owner.cookie });
+  assert.equal(data.length, 1);
+  assert.equal(data[0].body, telnyxQuestion);
+  assert.deepEqual((await request('/api/messages', { cookie: other.cookie })).data, []);
+  assert.equal(smsSent.length, 0);
+});
+
+test('keeps Twilio inbound compatible, sends manually through Telnyx, and honors SMS opt-outs', async () => {
   const fields = { From: contacts.phone, To: inboundNumber, Body: smsBody, MessageSid: 'SM' + batch.replaceAll('-', '') };
   const signed = data => twilio.getExpectedTwilioSignature(twilioToken, publicOrigin + '/webhook/sms', data);
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Twilio-Signature': signed(fields) };
@@ -301,9 +343,14 @@ test('stores signed inbound SMS once, drafts replies, and rejects unavailable de
   const { data: draft } = await post('/api/leads/' + lead.id + '/generate-draft', {}, 200, owner.cookie);
   assert.equal(draft.body, 'Yes, the backyard is fenced.');
   assert.equal(providerCalls, 1);
-  await post('/api/messages', { leadId: lead.id, content: draft.body, channel: 'sms' }, 503, owner.cookie);
+  await post('/api/messages', { leadId: lead.id, content: draft.body, channel: 'sms' }, 404, other.cookie);
+  await post('/api/messages', { leadId: lead.id, content: draft.body, channel: 'sms' }, 201, owner.cookie);
+  assert.deepEqual(smsSent, [{ from: inboundNumber, to: contacts.phone, text: draft.body }]);
   await post('/api/messages', { leadId: lead.id, content: draft.body, channel: 'email' }, 400, owner.cookie);
-  assert.equal((await request('/api/messages', { cookie: owner.cookie })).data.length, 1);
+  assert.equal((await request('/api/messages', { cookie: owner.cookie })).data.length, 3);
+  await sendTelnyxWebhook({ text: 'STOP' });
+  await post('/api/messages', { leadId: lead.id, content: draft.body, channel: 'sms' }, 409, owner.cookie);
+  assert.equal(smsSent.length, 1);
   await post('/api/messages/convert', { conversationId }, 404, other.cookie);
   await post('/api/messages/convert', { conversationId }, 200, owner.cookie);
   await post('/api/leads/' + lead.id + '/generate-draft', {}, 409, owner.cookie);

@@ -9,8 +9,7 @@ import {
 } from '../db/schema.js';
 import { eq, and, asc } from 'drizzle-orm';
 import { generateAiReply } from './ai-helpers.js';
-
-const fromNumber = process.env.TELNYX_PHONE_NUMBER;
+import { telnyxNumber } from './phone.js';
 
 /*
 |--------------------------------------------------------------------------
@@ -100,7 +99,7 @@ export async function findOrCreateSmsConversation(leadId, toNumber) {
     .values({
       leadId,
       type: 'sms',
-      initialSender: { phone: fromNumber ?? null },
+      initialSender: { phone: telnyxNumber },
       initialRecipient: [{ phone: toNumber }],
     })
     .returning();
@@ -119,9 +118,9 @@ export async function findOrCreateSmsConversation(leadId, toNumber) {
  *   conversationId:    number           — the conversation this message belongs to
  *   direction:         'inbound' | 'outbound'
  *   body:              string           — the message text
- *   externalMessageId: string | null    — Telnyx MessageSid if available
+ *   externalMessageId: string | null    — provider message ID if available
  */
-export async function saveSmsMessage(conversationId, direction, body, externalMessageId = null) {
+export async function saveSmsMessage(conversationId, direction, body, externalMessageId = null, { optOut = false } = {}) {
   return db.transaction(async tx => {
     await tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, conversationId)).for('update');
     if (externalMessageId) {
@@ -133,7 +132,7 @@ export async function saveSmsMessage(conversationId, direction, body, externalMe
     const now = new Date();
     const [message] = await tx.insert(sms).values({ conversationId, direction, body, externalMessageId, sentAt: now }).returning();
     const updates = direction === 'inbound'
-      ? { lastLeadMessageAt: now, unansweredFollowups: 0 }
+      ? { lastLeadMessageAt: now, unansweredFollowups: 0, ...(optOut && { status: 'opted_out', optedOut: true }) }
       : { lastAgentMessageAt: now };
     await tx.update(conversations).set(updates).where(eq(conversations.id, conversationId));
     return message;
