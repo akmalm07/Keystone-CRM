@@ -4,7 +4,7 @@ Core CRM workflows are covered by the release checks below. Live integrations re
 
 Keystone CRM is a focused workspace for real-estate agents to manage incoming leads, keep property context close to the conversation, and prepare AI-assisted replies without giving up final approval.
 
-Deploy to your own server from `main` using Docker Compose and Caddy. For Google Cloud Run, use the [`deply/gcloud` branch](https://github.com/akmalm07/Keystone-CRM/tree/deply/gcloud).
+Deploy to your own server from `main` using Terraform, Docker Compose and Caddy. For Google Cloud Run, use the [`deply/gcloud` branch](https://github.com/akmalm07/Keystone-CRM/tree/deply/gcloud).
 
 ## Demo
 
@@ -138,19 +138,21 @@ docker compose up -d --build --wait
 
 Open [Keystone on port 5000](http://127.0.0.1:5000). Caddy is the only published service. Compose waits for PostgreSQL, runs migrations, then waits for the application’s `/readyz` check before starting Caddy. PostgreSQL data and Caddy certificate state persist in named volumes. Use `docker compose logs -f caddy app` for logs or `docker compose down` to stop the stack while keeping those volumes. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/)
 
-For a public deployment, point your domain at the Docker host. Set the following in `.env`, substituting your real hostname.
+### Deploy a public server with Terraform
 
-```dotenv
-APP_ORIGIN=https://crm.example.com:5000
-CADDY_BIND_ADDRESS=0.0.0.0
-ALLOW_LOCAL_HTTP=false
-```
+Run Terraform 1.9+ on the Linux server that runs Docker, with the repository and its root `.env` on that host. Point your domain at the server and allow TCP ports 80, 443 and 5000. Configure [Google Cloud credentials and provider settings](infra/README.md) before applying. Back up an existing PostgreSQL volume before upgrading.
+
+Copy [the Terraform example](infra/self-hosted/terraform.tfvars.example) to `infra/self-hosted/terraform.tfvars` and set your Google project and public origin. The default Compose project is `keystone`. Keep that value when upgrading a stack already using that project or set it to your existing Compose project name.
 
 ```sh
-docker compose -f compose.yaml -f compose.https.yaml up -d --build --wait
+terraform -chdir=infra/self-hosted init
+terraform -chdir=infra/self-hosted plan
+terraform -chdir=infra/self-hosted apply
 ```
 
-Allow inbound TCP 80 for Caddy’s certificate challenge and port 5000 for the app. Visit your domain on HTTPS port 5000. Configure any live provider variables in the same root `.env` and use the public origin including `:5000` in callback URLs. Back up the database volume before upgrades. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+Terraform builds the app, runs migrations, and starts PostgreSQL, Keystone, and Caddy. It configures Google Pub/Sub and Scheduler for the same origin. Caddy publishes the app on HTTPS 443 and 5000. Use the exact `app_url` output for public links and provider callbacks, then check `/readyz` at that URL. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+Use the same Terraform root and state for updates. Use `COMPOSE_PROJECT_NAME=keystone docker compose -f compose.yaml -f compose.https.yaml stop` on the server to stop the containers. Terraform destroy removes the managed Google resources. Compose containers and persistent volumes remain on the host.
 
 ## Optional integrations
 
@@ -161,14 +163,13 @@ For Zapier, set `ZAPIER_LEAD_OWNER_EMAIL` to the verified Keystone account that 
 3. Map `deliveryId` to a stable source event or message ID as a string. Map `email` or an E.164 `phone` such as `+12125550123`. Optional fields are `name`, `address` (street line), and `message`.
 4. Test the Zap with a test lead. Keystone returns 201 for a new import or 200 for a repeated delivery ID. The lead is marked unverified with AI sending disabled. A matching street address attaches the lead to an existing property in the same account.
 
-To enable an integration, add its provider settings to the root `.env` and run `docker compose up -d --wait`. Keep provider credentials in that local file.
+Add integration settings to the root `.env` and apply Terraform again. Keep provider credentials in that local file.
 
 - AI drafts and the interactive demo: `OPENAI_API_KEY`. The public demo sends the sample buyer message and fictional listing notes to OpenAI. It uses a per-instance request cap and never delivers a real email or books a real appointment.
-- Google sign-in/Gmail: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SCOPES`, `GOOGLE_REDIRECT_URI` (the service URL followed by `/auth/google/callback`), and, for Gmail watch, `GMAIL_TOPIC`. Configure the matching OAuth consent screen and redirect URI in Google Cloud. Gmail push additionally uses `PUB_SUB_AUDIENCE` and `GOOGLE_PUB_SUB_AUTH_SERVICE_ACCOUNT`; scheduler endpoints use `SCHEDULER_URL` and `SCHEDULER_AUTH_SERVICE_ACCOUNT`. Configure the corresponding authenticated Pub/Sub and scheduler resources before enabling them.
-- SMS: assign the deployment’s number to one verified account with `SMS_OWNER_EMAIL`. Configure outbound Telnyx with `TELNYX_API_KEY` and `TELNYX_PHONE_NUMBER`. Inbound Twilio at `/webhook/sms` requires `TWILIO_INBOUND_NUMBER`, `TWILIO_AUTH_TOKEN`, and `BASE_URL`. Test both providers and confirm replies reach the correct account.
+- Google sign-in and Gmail use an OAuth client in the Terraform project. Follow the [Google setup](infra/README.md).
+- For inbound and outbound SMS, follow the [Telnyx profile and signing key setup](infra/README.md#telnyx-sms).
 - Password reset and password-change emails use `TELNYX_API_KEY` and `TELNYX_FROM_EMAIL`. Use an address on a sending domain verified in Telnyx and verify delivery to a staging inbox. [Telnyx Email setup](https://support.telnyx.com/en/articles/15853622-getting-started-with-telnyx-email)
-- Use `SCHEDULER_URL` and `SCHEDULER_AUTH_SERVICE_ACCOUNT` for Scheduler OIDC. Schedule `POST /schaduler/purge/daily` to finish scheduled deletions and `GET /schaduler/gmail-watch-reset/daily` if using Gmail ingestion. Property deletion preserves linked leads.
-- Outlook is disabled. Automatic outreach is off by default. Enable `AUTOMATIC_OUTREACH=true` only after testing inbox routing, opt-outs, delivery, and scheduler behavior on staging.
+- Outlook is disabled. Automatic outreach is off by default. Set `automatic_outreach = true` in Terraform only after testing inbox routing, opt-outs, delivery, and scheduler behavior on staging.
 
 For Gmail ingestion, monitor failed notifications and expired history cursors. Recovery from an expired cursor requires a mailbox resync before resuming processing.
 

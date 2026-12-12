@@ -1,0 +1,5 @@
+project_id    = "your-google-project-id"
+region        = "us-central1"
+public_origin = "https://crm.example.com"
+
+# telnyx_messaging_profile_id = "00000000-0000-0000-0000-000000000000"
