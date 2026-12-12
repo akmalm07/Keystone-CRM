@@ -7,7 +7,8 @@ import {
 } from '../../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { sendInitialEmail, sendInitialSms } from '../pubsub-webhook-helpers.js';
+import { sendInitialEmail, sendInitialSms, recordOutreachDecision } from '../pubsub-webhook-helpers.js';
+import { chooseOutreachChannel } from '../outreach-channel.js';
 import { smsConfigured } from '../phone.js';
 import { invalidText, recordId, smsNumber } from '../validation.js';
 import { generateSmsAiReply } from '../ai/sms-reply.js';
@@ -20,33 +21,6 @@ const contactLimits = { name: 160, email: 254, phone: 40, sourceId: 250, notes: 
 const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 'unverified' excluded — only set by the ingestion pipeline
 const VALID_STATUSES = ['active', 'ready', 'archived', 'pending_deletion'];
-
-/**
- * Resolves which outreach channel to use based on the agent's contactMethod
- * preference and what contact info the lead actually has.
- */
-function resolveOutreachChannel(contactMethod, lead) {
-  const hasPhone = (lead.phone ?? '').trim().length > 0;
-  const hasEmail = (lead.email ?? '').trim().length > 0;
-
-  const fallback = () => {
-    if (hasPhone) return 'sms';
-    if (hasEmail) return 'email';
-    return null;
-  };
-
-  switch (contactMethod) {
-    case 'sms':   return hasPhone ? 'sms'   : fallback();
-    case 'email': return hasEmail ? 'email' : fallback();
-    case 'phone': return hasPhone ? 'phone' : fallback();
-    case 'mix':
-      if (hasPhone) return 'sms';
-      if (hasEmail) return 'email';
-      return null;
-    default:
-      return fallback();
-  }
-}
 
 // GET /api/leads
 router.get('/', requireAuth, async (req, res) => {
@@ -336,15 +310,32 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
       .orderBy(desc(oauthAccounts.connectedAt), desc(oauthAccounts.id))
       .limit(1);
 
-    const contactMethod = onboarding?.contactMethod ?? 'mix';
-    const channel = resolveOutreachChannel(contactMethod, lead);
+    const leadConversations = await db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.leadId, lead.id));
 
     if (!['ai', 'custom'].includes(mode)) return res.status(400).json({ error: 'Invalid outreach mode.' });
     if (!['active', 'ready'].includes(lead.status)) return res.status(409).json({ error: 'Activate the lead before sending.' });
-    if (!channel) return res.status(400).json({ error: 'No contact method is available for this lead.' });
+
+    const decision = chooseOutreachChannel({
+      lead,
+      agentPreference: onboarding?.contactMethod ?? 'mix',
+      smsAvailable: smsConfigured,
+      emailAvailable: Boolean(oauthRow?.refreshToken),
+      conversations: leadConversations,
+    });
+    const { channel, reason } = decision;
+    await recordOutreachDecision(lead.id, decision);
+
+    if (decision.code === 'opted_out') return res.status(409).json({ error: reason, reason });
+    if (!channel) {
+      const status = ['sms_unavailable', 'mailbox_unavailable'].includes(decision.code) ? 503 : 400;
+      return res.status(status).json({ error: reason, reason });
+    }
     if (channel === 'phone') {
       await db.insert(leadTasks).values({ leadId: lead.id, title: `Call ${lead.name ?? 'lead'}` });
-      return res.json({ channel, mode: 'task_created', message: 'A follow-up call task has been created.' });
+      return res.json({ channel, reason, mode: 'task_created', message: 'A follow-up call task has been created.' });
     }
     const message = mode === 'custom' && typeof customMessage === 'string' ? customMessage.trim() : null;
     const subject = mode === 'custom' && typeof customSubject === 'string' ? customSubject.trim() : null;
@@ -353,10 +344,6 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Enter a valid message and, for email, a subject.' });
     }
     if (mode === 'ai' && !process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'AI drafting is unavailable.' });
-    if (channel === 'sms' && !smsConfigured) {
-      return res.status(503).json({ error: 'The SMS number is unavailable.' });
-    }
-    if (channel === 'email' && !oauthRow?.refreshToken) return res.status(400).json({ error: 'Connect Gmail or Outlook before sending email.' });
     const agentInfo = { name: agentUser.name, email: agentUser.email, phone: agentUser.phone, brokerage: onboarding?.brokerage };
     try {
       if (channel === 'email') await sendInitialEmail(lead, oauthRow.mailboxEmail ?? agentUser.email, oauthRow.refreshToken, message, subject, agentInfo, oauthRow);
@@ -365,7 +352,7 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
       console.error('Initial delivery failed:', error.code ?? error.name);
       return res.status(502).json({ error: 'The initial message could not be sent.' });
     }
-    return res.json({ channel, mode, message: 'Message sent.' });
+    return res.json({ channel, reason, mode, message: 'Message sent.' });
   } catch (err) {
     console.error('POST /api/leads/:id/send-initial error:', err);
     return res.status(500).json({ error: 'Internal server error' });

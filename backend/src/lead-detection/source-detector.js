@@ -96,17 +96,61 @@ function getHeader(headers, name) {
   );
 }
 
+/** Every domain that identifies a known lead platform, keyed by source. */
+export const PLATFORM_DOMAINS = Object.fromEntries(
+  PLATFORM_DEFINITIONS.map((p) => [p.source, p.domains]),
+);
+
 /**
- * Checks whether a string contains any of the given domain substrings.
+ * True when `domain` is one of `domains` or a subdomain of one
+ * (mail.zillow.com matches zillow.com; remove.com does not match move.com).
+ *
+ * @param {string} domain
+ * @param {string[]} domains
+ * @returns {boolean}
+ */
+export function domainMatches(domain, domains) {
+  if (!domain) return false;
+  const lower = domain.toLowerCase().replace(/\.$/, '');
+  return domains.some((d) => lower === d || lower.endsWith(`.${d}`));
+}
+
+/**
+ * Pulls the domains out of every email address and URL in a header string.
+ *
+ * @param {string} str
+ * @returns {string[]}
+ */
+function domainsIn(str) {
+  if (!str) return [];
+  const found = new Set();
+  for (const m of str.matchAll(/@([a-z0-9.-]+\.[a-z]{2,})/gi)) found.add(m[1].toLowerCase());
+  for (const m of str.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) found.add(m[1].toLowerCase());
+  return [...found];
+}
+
+/**
+ * Checks whether any address or URL in a string belongs to one of the domains.
  *
  * @param {string} str
  * @param {string[]} domains
  * @returns {boolean}
  */
 function matchesDomain(str, domains) {
-  if (!str) return false;
-  const lower = str.toLowerCase();
-  return domains.some((d) => lower.includes(d));
+  return domainsIn(str).some((d) => domainMatches(d, domains));
+}
+
+/**
+ * Returns the platform source for a From-style address string, or null.
+ *
+ * @param {string} str
+ * @returns {string|null}
+ */
+export function platformForAddress(str) {
+  for (const platform of PLATFORM_DEFINITIONS) {
+    if (matchesDomain(str, platform.domains)) return platform.source;
+  }
+  return null;
 }
 
 /**
@@ -147,12 +191,12 @@ export function detectEmailSource(email) {
   const replyTo        = getHeader(headers, 'Reply-To')       ?? '';
   const returnPath     = getHeader(headers, 'Return-Path')    ?? '';
   const sender         = getHeader(headers, 'Sender')         ?? '';
-  const xMailer        = getHeader(headers, 'X-Mailer')       ?? '';
   const listUnsub      = getHeader(headers, 'List-Unsubscribe') ?? '';
   const subject        = getHeader(headers, 'Subject')        ?? '';
 
   // Combine all address-bearing fields for domain matching
-  const addressFields = [from, replyTo, returnPath, sender, xMailer, listUnsub].join(' ');
+  // (X-Mailer is free text, so it is no longer used for domain matching.)
+  const addressFields = [from, replyTo, returnPath, sender, listUnsub].join(' ');
 
   for (const platform of PLATFORM_DEFINITIONS) {
     const domainMatch   = matchesDomain(addressFields, platform.domains);

@@ -56,7 +56,7 @@ async function syncAccount(id) {
     const incoming = page.value.filter(message => message.id && !message['@removed'] &&
       Date.parse(message.receivedDateTime) >= account.createdAt.getTime()).map(normalizeMessage);
     const mailboxEmail = account.mailboxEmail ?? user.email;
-    const parsed = await checkEmails(incoming);
+    const parsed = await checkEmails(incoming, { agentEmails: [mailboxEmail, user.email] });
     const candidates = await checkDuplicates(parsed, user);
     const imported = [];
     for (const { parsedLead, propertyId } of candidates) {
@@ -64,6 +64,7 @@ async function syncAccount(id) {
         userId: user.id, propertyId, name: parsedLead.name, email: parsedLead.email, phone: parsedLead.phone,
         source: parsedLead.source, status: parsedLead.askClient ? 'unverified' : 'active',
         aiEnabled: !parsedLead.askClient, sourceId: parsedLead.source === 'referral' ? parsedLead.referredBy : parsedLead.sourceId,
+        detection: parsedLead.detection ?? null,
       }).returning();
       if (parsedLead.referredBy) {
         await tx.insert(leadNotes).values({ leadId: lead.id, note: 'Referred by: ' + parsedLead.referredBy });

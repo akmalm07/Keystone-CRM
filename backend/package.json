@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --experimental-test-module-mocks --test test/ai-helpers.test.js test/email-webhook-helpers.test.js test/lead-scoring.test.js test/outlook-email-webhook.test.js test/webhook.test.js",
+    "test": "node --experimental-test-module-mocks --test test/ai-helpers.test.js test/email-webhook-helpers.test.js test/lead-scoring.test.js test/lead-triage.test.js test/outlook-email-webhook.test.js test/outreach-channel.test.js test/webhook.test.js",
     "test:integration": "node --test test/release.test.js",
     "db:migrate": "node db/migrate.js"
   },

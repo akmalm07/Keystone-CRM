@@ -204,7 +204,9 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
     //   1. New lead detection + initial outreach
     //   2. Lead reply detection + AI threaded response
     const [parsedLeads] = await Promise.all([
-      checkEmails(rawEmails),
+      checkEmails(rawEmails, {
+        agentEmails: [oauthAcc.oauth_accounts.mailboxEmail, oauthAcc.users.email],
+      }),
       checkForLeadAndReply(
         rawEmails,
         oauthAcc.users.id,
@@ -243,6 +245,7 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
               status:      parsedLead.askClient ? 'unverified' : 'active',
               aiEnabled:   parsedLead.askClient ? false : true,
               sourceId:    computeSourceId(parsedLead),
+              detection:   parsedLead.detection ?? null,
             }))
           )
           .returning();

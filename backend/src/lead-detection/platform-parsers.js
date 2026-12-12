@@ -34,7 +34,7 @@ const EMAIL_RE = /([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/;
 const PHONE_RE = /(\+?1[\s\-.]?)?\(?\d{3}\)?[\s\-.]?\d{3}[\s\-.]?\d{4}/;
 
 // Matches a capitalized full name (First [Middle] Last)
-const NAME_RE  = /([A-Z][a-zA-Z'\-]+(?:\s[A-Z][a-zA-Z'\-]+)+)/;
+const NAME_RE  = /([A-Z][a-zA-Z'\-]+(?:[ \t]+[A-Z][a-zA-Z'\-]+)+)/;
 
 /**
  * Safely extracts the first regex match from a string.
@@ -99,8 +99,8 @@ export function parseZillowLead(body, headers) {
   // --- Lead name ---
   // Zillow typically formats as "Name: John Smith" or "Buyer: John Smith"
   const leadName =
-    extract(body, /(?:^|\n)\s*(?:Name|Buyer|Seller|Contact|From)[:\s]+([A-Z][a-zA-Z'\-]+(?:\s[A-Z][a-zA-Z'\-]+)+)/m, 1) ??
-    extract(body, /(?:^|\n)\s*([A-Z][a-zA-Z'\-]+\s[A-Z][a-zA-Z'\-]+)\s+(?:is|has|sent|would)/m, 1) ??
+    extract(body, /(?:^|\n)\s*(?:Name|Buyer|Seller|Contact|From)[:\s]+([A-Z][a-zA-Z'\-]+(?:[ \t]+[A-Z][a-zA-Z'\-]+)+)/m, 1) ??
+    extract(body, /(?:^|\n)\s*([A-Z][a-zA-Z'\-]+[ \t]+[A-Z][a-zA-Z'\-]+)\s+(?:is|has|sent|would)/m, 1) ??
     null;
 
   // --- Lead email ---
@@ -167,7 +167,7 @@ export function parseRealtorLead(body, headers) {
 
   // --- Lead name ---
   const leadName =
-    extract(body, /(?:^|\n)\s*(?:Contact\s+Name|Name|Buyer|Seller|From)[:\s]+([A-Z][a-zA-Z'\-]+(?:\s[A-Z][a-zA-Z'\-]+)+)/mi, 1) ??
+    extract(body, /(?:^|\n)\s*(?:Contact\s+Name|Name|Buyer|Seller|From)[:\s]+([A-Z][a-zA-Z'\-]+(?:[ \t]+[A-Z][a-zA-Z'\-]+)+)/mi, 1) ??
     null;
 
   // --- Lead email ---
@@ -230,7 +230,7 @@ export function parseStreetEasyLead(body, headers) {
 
   // --- Lead name ---
   const leadName =
-    extract(body, /(?:^|\n)\s*(?:Name|Renter|Buyer|Contact)[:\s]+([A-Z][a-zA-Z'\-]+(?:\s[A-Z][a-zA-Z'\-]+)+)/mi, 1) ??
+    extract(body, /(?:^|\n)\s*(?:Name|Renter|Buyer|Contact)[:\s]+([A-Z][a-zA-Z'\-]+(?:[ \t]+[A-Z][a-zA-Z'\-]+)+)/mi, 1) ??
     null;
 
   // --- Lead email ---
@@ -289,25 +289,29 @@ export function parseStreetEasyLead(body, headers) {
 |   2. Fall back to extracting from the body text
 |   3. Use the From header as a last resort for email
 */
-export function parseGenericLead(body, headers, source = 'unknown') {
+export function parseGenericLead(body, headers, source = 'unknown', { senderIsLead } = {}) {
   const senderPlatform = source;
+  // Whether the From address belongs to the lead. Defaults to the old rule
+  // (organic/unknown mail); the triage stage passes an explicit answer so a
+  // form notifier or a referrer is never stored as the lead.
+  const useSender = senderIsLead ?? (source === 'organic' || source === 'unknown');
 
   const { name: senderName, email: senderEmail } = parseSenderHeader(headers?.from ?? '');
 
   // --- Lead name ---
   // Try labeled fields first, then capitalized name patterns in body
   const leadName =
-    extract(body, /(?:^|\n)\s*(?:Name|Contact|From|Referred)[:\s]+([A-Z][a-zA-Z'\-]+(?:\s[A-Z][a-zA-Z'\-]+)+)/mi, 1) ??
-    extract(body, /(?:my\s+(?:friend|colleague|client|contact)|please\s+(?:reach\s+out|contact))[:\s,]+([A-Z][a-zA-Z'\-]+(?:\s[A-Z][a-zA-Z'\-]+)+)/i, 1) ??
+    extract(body, /(?:^|\n)\s*(?:Name|Contact|From|Referred)[:\s]+([A-Z][a-zA-Z'\-]+(?:[ \t]+[A-Z][a-zA-Z'\-]+)+)/mi, 1) ??
+    extract(body, /(?:my\s+(?:friend|colleague|client|contact)|please\s+(?:reach\s+out|contact))[:\s,]+([A-Z][a-zA-Z'\-]+(?:[ \t]+[A-Z][a-zA-Z'\-]+)+)/i, 1) ??
     // For organic inbound: the sender themselves may be the lead
-    (source === 'organic' || source === 'unknown' ? senderName : null) ??
+    (useSender ? senderName : null) ??
     null;
 
   // --- Lead email ---
   const leadEmail =
     extract(body, /(?:^|\n)\s*(?:Email|E-mail)[:\s]+([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/mi, 1) ??
     // For organic/unknown: sender is likely the lead
-    (source === 'organic' || source === 'unknown' ? senderEmail : null) ??
+    (useSender ? senderEmail : null) ??
     extract(body, EMAIL_RE, 1) ??
     null;
 
@@ -360,7 +364,7 @@ export function parseGenericLead(body, headers, source = 'unknown') {
  * @param {object} headers  - from getEmailHeaders()
  * @returns {ParseResult}
  */
-export function parseLead(source, body, headers) {
+export function parseLead(source, body, headers, options = {}) {
   switch (source) {
     case 'zillow':
       return parseZillowLead(body, headers);
@@ -369,6 +373,6 @@ export function parseLead(source, body, headers) {
     case 'streeteasy':
       return parseStreetEasyLead(body, headers);
     default:
-      return parseGenericLead(body, headers, source);
+      return parseGenericLead(body, headers, source, options);
   }
 }
