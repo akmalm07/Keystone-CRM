@@ -1,6 +1,4 @@
-mock_provider "google" {
-  override_during = plan
-}
+mock_provider "google" {}
 
 variables {
   project_id    = "keystone-fixture"
