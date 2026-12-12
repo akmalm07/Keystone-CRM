@@ -42,6 +42,12 @@ variable "automatic_outreach" {
   default = false
 }
 
+variable "shared_proxy" {
+  description = "Bind Keystone to localhost:5000 and let an existing reverse proxy handle public HTTPS."
+  type        = bool
+  default     = false
+}
+
 variable "telnyx_messaging_profile_id" {
   description = "Existing Telnyx messaging profile to configure with this deployment's inbound webhook."
   type        = string

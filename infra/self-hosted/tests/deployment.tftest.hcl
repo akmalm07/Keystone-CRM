@@ -39,3 +39,16 @@ run "explicit_5000" {
     error_message = "Telnyx must have the explicit public port."
   }
 }
+run "shared_proxy" {
+  command = plan
+
+  variables {
+    shared_proxy  = true
+    public_origin = "https://crmbot.online"
+  }
+
+  assert {
+    condition     = output.telnyx_inbound_webhook == "https://crmbot.online/webhook/telnyx/sms" && terraform_data.compose.input.ALLOW_LOCAL_HTTP == "false"
+    error_message = "Shared proxy mode must keep public HTTPS and the correct webhook domain."
+  }
+}

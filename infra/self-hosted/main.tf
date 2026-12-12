@@ -29,7 +29,7 @@ module "google_hooks" {
 module "release" {
   source           = "../modules/release-source"
   root             = local.root
-  additional_files = ["compose.yaml", "compose.https.yaml", "Caddyfile"]
+  additional_files = ["compose.yaml", "compose.https.yaml", "compose.proxy.yaml", "Caddyfile"]
 }
 
 resource "terraform_data" "compose" {
@@ -47,6 +47,7 @@ resource "terraform_data" "compose" {
     module.google_hooks.environment,
     var.public_origin,
     var.automatic_outreach,
+    var.shared_proxy,
   ]
 
   lifecycle {
@@ -54,11 +55,17 @@ resource "terraform_data" "compose" {
       condition     = fileexists("${local.root}/.env")
       error_message = "Create the repository's .env on the deployment host from .env.compose.example before deploying."
     }
+    precondition {
+      condition     = !var.shared_proxy || !endswith(var.public_origin, ":5000")
+      error_message = "Use the public HTTPS origin on port 443 in shared proxy mode."
+    }
   }
 
   provisioner "local-exec" {
     working_dir = local.root
-    command     = "docker compose -f compose.yaml -f compose.https.yaml up -d --build --wait --wait-timeout 300"
+    command = var.shared_proxy ? (
+      "docker compose -f compose.yaml stop caddy && docker compose -f compose.yaml -f compose.proxy.yaml up -d --build --wait --wait-timeout 300"
+    ) : "docker compose -f compose.yaml -f compose.https.yaml up -d --build --wait --wait-timeout 300"
     environment = merge(self.input, { COMPOSE_PROJECT_NAME = var.compose_project })
   }
 }

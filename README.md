@@ -154,6 +154,23 @@ Terraform builds the app, runs migrations, and starts PostgreSQL, Keystone, and 
 
 Use the same Terraform root and state for updates. Use `COMPOSE_PROJECT_NAME=keystone docker compose -f compose.yaml -f compose.https.yaml stop` on the server to stop the containers. Terraform destroy removes the managed Google resources. Compose containers and persistent volumes remain on the host.
 
+### Share an existing reverse proxy
+
+Set `public_origin = "https://crmbot.online"` and `shared_proxy = true` in `infra/self-hosted/terraform.tfvars`. Terraform binds Keystone to `127.0.0.1:5000` and provisions the same Google resources and optional Telnyx webhook. Add this site to the existing host-level Caddy configuration and reload that Caddy instance.
+
+```caddyfile
+crmbot.online {
+    reverse_proxy 127.0.0.1:5000
+}
+```
+
+For a Compose-only start, set `APP_ORIGIN=https://crmbot.online` and `ALLOW_LOCAL_HTTP=false` in `.env`, then run these commands on the Docker host.
+
+```sh
+docker compose -f compose.yaml stop caddy
+docker compose -f compose.yaml -f compose.proxy.yaml up -d --build --wait
+```
+
 ## Optional integrations
 
 For Zapier, set `ZAPIER_LEAD_OWNER_EMAIL` to the verified Keystone account that will own imports. Store a separate random key of at least 32 characters for each source in `ZAPIER_ZILLOW_WEBHOOK_KEY` and `ZAPIER_STREETEASY_WEBHOOK_KEY`. These keys authenticate the POST into Keystone. Connect the source account in Zapier.
