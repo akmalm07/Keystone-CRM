@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { before, after, test } from 'node:test';
-import jwt from 'jsonwebtoken';
 import pg from 'pg';
 import twilio from 'twilio';
 
@@ -39,8 +38,9 @@ const smsBody = 'Is the backyard fully fenced?';
 const googleProfiles = { ['new-' + batch]: googleEmail, ['link-' + batch]: ownerEmail, ['existing-' + batch]: otherEmail };
 let base;
 let app;
-let ai;
+let provider;
 let providerCalls = 0;
+const emailsSent = [];
 let serverErrors = '';
 let owner;
 let other;
@@ -61,28 +61,41 @@ function localEnv(overrides) {
 before(async () => {
   await run(process.execPath, ['db/migrate.js'], { env: localEnv() });
   await run(process.execPath, ['db/migrate.js'], { env: localEnv() });
-  ai = createServer(async (req, res) => {
+  provider = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const request = JSON.parse(Buffer.concat(chunks).toString());
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/v2/email_messages') {
+      assert.equal(req.method, 'POST');
+      assert.equal(req.headers.authorization, 'Bearer telnyx-test-fixture');
+      assert.equal(request.from.email, 'keystone@example.test');
+      assert.deepEqual(request.tracking_settings, { open_tracking: false, click_tracking: false });
+      emailsSent.push(request);
+      res.writeHead(202);
+      res.end(JSON.stringify({ data: { id: 'email-fixture', status: 'queued' } }));
+      return;
+    }
     providerCalls++;
     const reply = { reply: 'Yes, the backyard is fenced.', memoryIds: [], photoIds: [], readyToBook: false };
     assert.equal(req.url, '/v1/chat/completions');
     assert.ok(request.messages.some(message => message.role === 'user'));
-    res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
   });
-  ai.listen(0, '127.0.0.1');
-  await once(ai, 'listening');
-  app = spawn(process.execPath, ['--import', './test/support/google-oauth.js', 'src/server.js'], {
+  provider.listen(0, '127.0.0.1');
+  await once(provider, 'listening');
+  const providerOrigin = 'http://127.0.0.1:' + provider.address().port;
+  app = spawn(process.execPath, ['--import', './test/support/provider-mocks.js', 'src/server.js'], {
     env: localEnv({
       NODE_ENV: 'production', PORT: '0', JWT_SECRET: jwtSecret, PASSWORD_RESET_SECRET: resetSecret,
       FRONTEND_URL: publicOrigin, APP_BASE_URL: publicOrigin, BASE_URL: publicOrigin,
       GOOGLE_CLIENT_ID: 'test-google-id', GOOGLE_CLIENT_SECRET: 'test-google-secret',
       GOOGLE_REDIRECT_URI: publicOrigin + '/auth/google/callback', GOOGLE_SCOPES: 'openid,email,profile',
       KEYSTONE_TEST_GOOGLE_PROFILES: JSON.stringify(googleProfiles),
+      KEYSTONE_TEST_PROVIDER_ORIGIN: providerOrigin,
       ZAPIER_LEAD_OWNER_EMAIL: ownerEmail, ZAPIER_ZILLOW_WEBHOOK_KEY: zapierKey, ZAPIER_STREETEASY_WEBHOOK_KEY: zapierKey,
-      OPENAI_API_KEY: 'local-fixture', OPENAI_BASE_URL: 'http://127.0.0.1:' + ai.address().port + '/v1',
+      OPENAI_API_KEY: 'local-fixture', OPENAI_BASE_URL: providerOrigin + '/v1',
+      TELNYX_API_KEY: 'telnyx-test-fixture', TELNYX_FROM_EMAIL: 'keystone@example.test',
       SMS_OWNER_EMAIL: ownerEmail, TWILIO_INBOUND_NUMBER: inboundNumber, TWILIO_AUTH_TOKEN: twilioToken,
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -104,7 +117,7 @@ after(async () => {
     app.kill();
     await ended;
   }
-  if (ai) ai.close();
+  if (provider) provider.close();
   await db.end();
   assert.equal(serverErrors, '', 'Application wrote unexpected errors to stderr');
 });
@@ -320,15 +333,28 @@ test('keeps older leads visible and preserves a lead when its listing is purged'
   assert.equal((await request('/api/leads/' + lead.id, { cookie: owner.cookie })).data.propertyId, null);
 });
 
-test('password reset tokens can be used once, including concurrent requests', async () => {
-  const { rows: [{ password_hash: hash }] } = await db.query('SELECT password_hash FROM users WHERE id = $1', [other.id]);
-  const version = createHmac('sha256', resetSecret).update(hash).digest('base64url');
-  const token = jwt.sign({ userId: other.id, purpose: 'password_reset', version }, resetSecret, { expiresIn: '15m' });
+test('sends password emails through Telnyx and consumes reset links once', async () => {
+  await post('/api/auth/change-password', { email: 'unknown@example.test' }, 200);
+  assert.equal(emailsSent.length, 0);
+  await post('/api/auth/change-password', { email: otherEmail }, 200);
+  assert.equal(emailsSent.length, 1);
+  const [resetEmail] = emailsSent;
+  assert.deepEqual(resetEmail.to, [otherEmail]);
+  assert.equal(resetEmail.subject, 'Reset your Keystone CRM password');
+  const resetUrl = new URL(resetEmail.text_body.match(/https:\/\/\S+/)[0]);
+  assert.equal(resetUrl.origin, publicOrigin);
+  assert.equal(resetUrl.pathname, '/change-password');
+  const token = resetUrl.searchParams.get('token');
+  assert.ok(token);
+  assert.ok(resetEmail.html_body.includes(token));
   const newPassword = 'Fictional-New-Password-02!';
   const reset = () => fetch(base + '/api/auth/change-password/confirm', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, newPassword }),
   });
   assert.deepEqual((await Promise.all([reset(), reset()])).map(response => response.status).sort(), [200, 400]);
+  assert.equal(emailsSent.length, 2);
+  assert.deepEqual(emailsSent[1].to, [otherEmail]);
+  assert.equal(emailsSent[1].subject, 'Your Keystone CRM password has changed');
   await request('/api/auth/me', { cookie: other.cookie, status: 401 });
   await post('/api/auth/login', { email: otherEmail, password }, 401);
   await post('/api/auth/login', { email: otherEmail, password: newPassword }, 200);

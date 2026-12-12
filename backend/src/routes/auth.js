@@ -134,7 +134,8 @@ router.post('/change-password', async (req, res) => {
       '<h1>Password Reset Request</h1>' +
       '<p>Click the link below to set a new password.</p>' +
       `<p><a href="${resetLink}" style="background:#4f46e5;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;">Reset My Password</a></p>` +
-      `<p>If you did not request this, you can safely ignore this email.</p>`
+      '<p>If you did not request this, you can safely ignore this email.</p>',
+      `Reset your Keystone CRM password: ${resetLink}\n\nIf you did not request this, you can ignore this email.`
     ).catch((err) => console.error('Password reset email failed:', err));
 
     return res.status(200).json(genericOk);
@@ -184,7 +185,8 @@ router.post('/change-password/confirm', async (req, res) => {
       'Your Keystone CRM password has changed',
       '<h1>Password Changed</h1>' +
       '<p>Your Keystone CRM account password was just changed.</p>' +
-      `<p>If you did not make this change, please contact support immediately.</p>`
+      '<p>If you did not make this change, please contact support immediately.</p>',
+      'Your Keystone CRM password was changed. If you did not make this change, contact support immediately.'
     ).catch((err) => console.error('Password change notification email failed:', err));
 
     return res.status(200).json({ message: 'Password changed successfully.' });

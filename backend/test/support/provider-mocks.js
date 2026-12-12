@@ -18,6 +18,9 @@ OAuth2Client.prototype.verifyIdToken = async ({ idToken }) => {
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, options) => {
+  if (url === 'https://api.telnyx.com/v2/email_messages') {
+    return realFetch(process.env.KEYSTONE_TEST_PROVIDER_ORIGIN + '/v2/email_messages', options);
+  }
   if (url !== 'https://www.googleapis.com/oauth2/v2/userinfo') return realFetch(url, options);
   const { code, email } = profileFor(options.headers.Authorization.replace('Bearer ', ''));
   return Promise.resolve(Response.json({ id: code, email, verified_email: true, name: 'Google Fixture' }));

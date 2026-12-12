@@ -1,19 +1,12 @@
-import 'dotenv/config'
+import 'dotenv/config';
 
-import twilio from 'twilio';
 import Telnyx from 'telnyx';
 import { smsNumber } from './validation.js';
 
-
-export const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_API_KEY_SID && process.env.TWILIO_API_KEY_SECRET ? twilio(
-  process.env.TWILIO_ACCOUNT_SID,
-  process.env.TWILIO_API_KEY_SID,     
-  process.env.TWILIO_API_KEY_SECRET, 
-) : null;
-
-
-export const telnyx = process.env.TELNYX_API_KEY ? new Telnyx({ apiKey: process.env.TELNYX_API_KEY }) : null;
-export const passwordEmailConfigured = Boolean(process.env.TWILIO_API_KEY_SID && process.env.TWILIO_API_KEY_SECRET && process.env.TWILIO_FROM_EMAIL);
+const telnyxApiKey = process.env.TELNYX_API_KEY?.trim();
+const telnyxFromEmail = process.env.TELNYX_FROM_EMAIL?.trim();
+export const telnyx = telnyxApiKey ? new Telnyx({ apiKey: telnyxApiKey }) : null;
+export const passwordEmailConfigured = Boolean(telnyxApiKey && telnyxFromEmail);
 export const smsOwnerEmail = process.env.SMS_OWNER_EMAIL?.trim().toLowerCase();
 export const smsConfigured = Boolean(telnyx && process.env.TELNYX_PHONE_NUMBER && smsOwnerEmail);
 
@@ -47,37 +40,24 @@ export async function sendSMS(to, body) {
 
 export async function sendEmail(email, subject, html, text = '') {
   if (!passwordEmailConfigured) throw new Error('Password email provider is not configured');
-  const response = await fetch(
-  'https://comms.twilio.com/v1/Emails',
-  {
+  const response = await fetch('https://api.telnyx.com/v2/email_messages', {
     method: 'POST',
     signal: AbortSignal.timeout(10000),
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
-      Authorization:
-        'Basic ' +
-        Buffer.from(
-          `${process.env.TWILIO_API_KEY_SID}:${process.env.TWILIO_API_KEY_SECRET}`
-        ).toString('base64'),
+      Authorization: `Bearer ${telnyxApiKey}`,
     },
     body: JSON.stringify({
-      from: {
-        address: process.env.TWILIO_FROM_EMAIL,
-        name: 'CRM Bot',
-      },
-      to: [
-        {
-          address: email,
-        },
-      ],
-      content: {
-        subject: subject,
-        html: html,
-        text: text,
-      },
+      from: { email: telnyxFromEmail, name: 'Keystone CRM' },
+      to: [email],
+      subject,
+      html_body: html,
+      ...(text ? { text_body: text } : {}),
+      tracking_settings: { open_tracking: false, click_tracking: false },
     }),
-  }
-);
+  });
 
-  if (!response.ok) throw new Error(`Password email provider returned ${response.status}`);
+  await response.body?.cancel();
+  if (!response.ok) throw new Error(`Telnyx Email returned HTTP ${response.status}`);
 }
