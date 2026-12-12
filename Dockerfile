@@ -20,4 +20,5 @@ COPY --chown=node:node backend/db ./backend/db
 COPY --from=frontend-build --chown=node:node /app/frontend/dist ./frontend/dist
 USER node
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=6s --start-period=10s --retries=3 CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/readyz', {signal: AbortSignal.timeout(5500)}).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 CMD ["node", "backend/src/server.js"]

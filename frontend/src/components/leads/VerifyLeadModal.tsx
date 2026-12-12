@@ -3,6 +3,7 @@ import { X, ShieldAlert, Sparkles, MessageSquare, BellOff, Info, CheckCircle2 } 
 import { Button } from '../ui/Button'
 import { SectionHeader } from './LeadFormShared'
 import { BACKEND_URL } from '../../consts'
+import { sendInitialOutreach } from '../../services/api'
 import type { Lead, MessageMode, VerifyLeadErrors } from './types'
 
 export function VerifyLeadModal({ lead, onClose, onSuccess }: {
@@ -10,7 +11,7 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
   onClose: () => void
   onSuccess: (warning?: string) => void
 }) {
-  const [messageMode, setMessageMode]   = useState<MessageMode>('ai')
+  const [messageMode, setMessageMode]   = useState<MessageMode>('none')
   const [smsMessage, setSmsMessage]     = useState('')
   const [emailSubject, setEmailSubject] = useState('')
   const [emailBody, setEmailBody]       = useState('')
@@ -25,7 +26,10 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
     setLoadingLead(true)
     setLoadError(null)
     fetch(`${BACKEND_URL}api/leads/${lead.id}`, { credentials: 'include' })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Lead could not be loaded')
+        return r.json()
+      })
       .then((data) => {
         if (cancelled) return
         setFullLead({
@@ -64,18 +68,6 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
     return errs
   }
 
-  const sendInitial = async (leadId: string, mode: MessageMode, opts?: { smsMessage: string | null; emailSubject: string | null; emailBody: string | null }) => {
-    const res = await fetch(`${BACKEND_URL}api/leads/${leadId}/send-initial`, {
-      method:      'POST',
-      credentials: 'include',
-      headers:     { 'Content-Type': 'application/json' },
-      body: JSON.stringify(mode === 'manual' ? { mode, ...opts } : { mode }),
-    })
-    if (!res.ok) return 'Lead was verified but the initial message could not be sent. You can message them manually.'
-    const d = await res.json().catch(() => ({}))
-    return d.warning as string | undefined
-  }
-
   const handleVerify = async () => {
     const errs = validate()
     if (Object.keys(errs).length > 0) { setErrors(errs); return }
@@ -92,14 +84,16 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
         return
       }
       let warning: string | undefined
-      if (messageMode === 'manual') {
-        warning = await sendInitial(lead.id, 'manual', {
-          smsMessage:   hasPhone && smsMessage.trim()   ? smsMessage.trim()   : null,
-          emailSubject: hasEmail && emailSubject.trim() ? emailSubject.trim() : null,
-          emailBody:    hasEmail && emailBody.trim()    ? emailBody.trim()    : null,
-        })
-      } else if (messageMode === 'ai') {
-        warning = await sendInitial(lead.id, 'ai')
+      if (messageMode !== 'none') {
+        try {
+          await sendInitialOutreach(lead.id, messageMode, {
+            smsMessage: hasPhone ? smsMessage.trim() : null,
+            emailSubject: hasEmail ? emailSubject.trim() : null,
+            emailBody: hasEmail ? emailBody.trim() : null,
+          })
+        } catch {
+          warning = 'Lead verified. One or more initial messages could not be sent.'
+        }
       }
       onSuccess(warning)
     } catch {

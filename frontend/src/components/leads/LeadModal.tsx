@@ -3,6 +3,7 @@ import { X, UserPlus, Sparkles, MessageSquare, BellOff, Info } from 'lucide-reac
 import { Button } from '../ui/Button'
 import { SectionHeader } from './LeadFormShared'
 import { BACKEND_URL } from '../../consts'
+import { sendInitialOutreach } from '../../services/api'
 import type { Lead, MessageMode, ReferLeadFormData, ReferLeadErrors } from './types'
 import { EMPTY_REFER_FORM, leadToForm } from './types'
 
@@ -60,26 +61,6 @@ export function LeadModal({
     return errs
   }
 
-  const sendInitial = async (leadId: string) => {
-    const body = form.messageMode === 'manual'
-      ? {
-          mode:         'manual',
-          smsMessage:   hasPhone && form.smsMessage.trim()   ? form.smsMessage.trim()   : null,
-          emailSubject: hasEmail && form.emailSubject.trim() ? form.emailSubject.trim() : null,
-          emailBody:    hasEmail && form.emailBody.trim()    ? form.emailBody.trim()    : null,
-        }
-      : { mode: form.messageMode }
-
-    const res = await fetch(`${BACKEND_URL}api/leads/${leadId}/send-initial`, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) return 'Lead was saved but the initial message could not be sent. You can message them manually.'
-    const d = await res.json().catch(() => ({}))
-    return d.warning as string | undefined
-  }
-
   const handleSubmit = async () => {
     const errs = validate()
     if (Object.keys(errs).length > 0) { setErrors(errs); return }
@@ -107,7 +88,17 @@ export function LeadModal({
       }
       const created = await res.json()
       let warning: string | undefined
-      if (mode === 'add' && form.messageMode !== 'none') warning = await sendInitial(String(created.id))
+      if (mode === 'add' && form.messageMode !== 'none') {
+        try {
+          await sendInitialOutreach(String(created.id), form.messageMode, {
+            smsMessage: hasPhone ? form.smsMessage.trim() : null,
+            emailBody: hasEmail ? form.emailBody.trim() : null,
+            emailSubject: hasEmail ? form.emailSubject.trim() : null,
+          })
+        } catch {
+          warning = 'Lead saved. One or more initial messages could not be sent.'
+        }
+      }
 
       onSuccess({
         id:         String(created.id),
@@ -116,6 +107,8 @@ export function LeadModal({
         phone:      created.phone  ?? '',
         status:     created.status as Lead['status'],
         source:     created.source ?? 'referral',
+        sourceId:   created.sourceId ?? null,
+        aiEnabled:  created.aiEnabled,
         score:      0,
         createdAt:  created.createdAt,
         updatedAt:  created.updatedAt ?? created.createdAt,
@@ -256,14 +249,14 @@ export function LeadModal({
               {form.messageMode === 'ai' && (
                 <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-3 flex items-start gap-2">
                   <Sparkles className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-indigo-800">The AI will craft a personalized opening message based on the lead's name, source, notes, and any property they're interested in. It will be sent immediately via the best available channel and the AI will continue managing this lead's responses automatically.</p>
+                  <p className="text-xs text-indigo-800">Send an AI-written opening message using your preferred contact channel when delivery is configured.</p>
                 </div>
               )}
 
               {form.messageMode === 'none' && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 flex items-start gap-2">
                   <BellOff className="w-3.5 h-3.5 text-slate-500 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-slate-700">No message will be sent. The lead will be created and the AI will remain active for future responses. You can message this lead manually at any time.</p>
+                  <p className="text-xs text-slate-700">Save the lead and decide when to reach out.</p>
                 </div>
               )}
 

@@ -7,7 +7,9 @@ import {
 } from '../../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { sendSMS } from '../phone.js';
+import { sendSMS, smsConfigured, smsOwnerEmail } from '../phone.js';
+import { recordId } from '../validation.js';
+import { findOrCreateSmsConversation, saveSmsMessage } from '../sms-helpers.js';
 import { sendAndSaveEmail } from '../email-helpers.js';
 
 const router = Router();
@@ -76,15 +78,16 @@ router.get('/', requireAuth, async (req, res) => {
 //   { leadId, content, channel: 'sms' | 'email', subject? (required for email) }
 router.post('/', requireAuth, async (req, res) => {
   try {
-    const { leadId, content, channel, subject } = req.body ?? {};
+    const { leadId: inputId, content, channel, subject } = req.body ?? {};
+    const leadId = recordId(inputId);
 
-    if (!leadId || !content || !channel) {
+    if (!leadId || typeof content !== 'string' || !content.trim() || content.length > 20000 || !channel) {
       return res.status(400).json({ error: 'leadId, content, and channel are required' });
     }
     if (channel !== 'sms' && channel !== 'email') {
       return res.status(400).json({ error: 'channel must be "sms" or "email"' });
     }
-    if (channel === 'email' && !subject?.trim()) {
+    if (channel === 'email' && (typeof subject !== 'string' || !subject.trim() || subject.length > 250 || /[\r\n]/.test(subject))) {
       return res.status(400).json({ error: 'subject is required when channel is "email"' });
     }
 
@@ -94,93 +97,53 @@ router.post('/', requireAuth, async (req, res) => {
     const [lead] = await db
       .select()
       .from(leads)
-      .where(and(eq(leads.id, Number(leadId)), eq(leads.userId, req.user.id)))
+      .where(and(eq(leads.id, leadId), eq(leads.userId, req.user.id)))
       .limit(1);
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
 
-    // Find an existing conversation of the requested channel, or create one.
-    // Manual sends always succeed regardless of AI state — agents have override.
+    if (!['active', 'ready'].includes(lead.status)) {
+      return res.status(409).json({ error: 'Activate the lead before sending a message.' });
+    }
+    if (channel === 'sms') {
+      if (!lead.phone || content.length > 1600) return res.status(400).json({ error: 'SMS requires a phone number and up to 1,600 characters.' });
+      if (!smsConfigured || !agentUser.emailConfirmed || agentUser.email !== smsOwnerEmail) {
+        return res.status(503).json({ error: 'SMS requires a configured number and a verified account email.' });
+      }
+      const conv = await findOrCreateSmsConversation(leadId, lead.phone);
+      if (conv.optedOut || conv.status === 'opted_out') return res.status(409).json({ error: 'This lead has opted out of SMS.' });
+      const result = await sendSMS(lead.phone, content);
+      if (!result.success) return res.status(502).json({ error: 'SMS delivery failed.' });
+      const message = await saveSmsMessage(conv.id, 'outbound', content, result.messageId);
+      return res.status(201).json({ ...message, channel, leadId });
+    }
+
+    if (!lead.email) return res.status(400).json({ error: 'Lead has no email address.' });
+    const [oauthAccount] = await db.select().from(oauthAccounts)
+      .where(and(eq(oauthAccounts.userId, req.user.id), eq(oauthAccounts.provider, 'google'))).limit(1);
+    if (!oauthAccount) return res.status(400).json({ error: 'Connect Gmail before sending email.' });
     let [conv] = await db
       .select()
       .from(conversations)
-      .where(and(eq(conversations.leadId, Number(leadId)), eq(conversations.type, channel)))
+      .where(and(eq(conversations.leadId, leadId), eq(conversations.type, channel)))
+      .orderBy(desc(conversations.lastLeadMessageAt), desc(conversations.id))
       .limit(1);
 
     if (!conv) {
-      if (channel === 'sms') {
-        if (!lead.phone) return res.status(400).json({ error: 'Lead has no phone number' });
-        const inserted = await db
-          .insert(conversations)
-          .values({
-            leadId: lead.id,
-            type:   'sms',
-            initialSender:    { phone: process.env.TELNYX_PHONE_NUMBER ?? null },
-            initialRecipient: [{ phone: lead.phone }],
-          })
-          .returning();
-        conv = inserted[0];
-      } else {
-        if (!lead.email) return res.status(400).json({ error: 'Lead has no email address' });
-        const inserted = await db
-          .insert(conversations)
-          .values({
-            leadId: lead.id,
-            type:   'email',
-            initialSender:    { email: agentUser.email },
-            initialRecipient: [{ email: lead.email }],
-          })
-          .returning();
-        conv = inserted[0];
-      }
+      [conv] = await db.insert(conversations).values({
+        leadId, type: 'email', initialSender: { email: agentUser.email },
+        initialRecipient: [{ email: lead.email }],
+      }).returning();
     }
+    if (conv.optedOut || conv.status === 'opted_out') return res.status(409).json({ error: 'This lead has opted out of email.' });
 
-    let message;
-
-    if (channel === 'sms') {
-      const twilioMessage = await sendSMS(lead.phone, content);
-
-      [message] = await db
-        .insert(smsTable)
-        .values({
-          conversationId: conv.id,
-          direction: 'outbound',
-          body: content,
-          externalMessageId: twilioMessage?.sid ?? null,
-          sentAt: new Date(),
-        })
-        .returning();
-
-    } else {
-      const [oauthAccount] = await db
-        .select()
-        .from(oauthAccounts)
-        .where(eq(oauthAccounts.userId, req.user.id))
-        .limit(1);
-      if (!oauthAccount) return res.status(400).json({ error: 'No OAuth account on file for sending email' });
-
-      // Order by sentAt (semantically correct), with createdAt as a tiebreaker via id.
-      const [lastEmail] = await db
-        .select()
-        .from(emailTable)
-        .where(eq(emailTable.conversationId, conv.id))
-        .orderBy(desc(emailTable.sentAt))
-        .limit(1);
-
-      await sendAndSaveEmail(
-        oauthAccount.refreshToken,
-        agentUser.email,
-        lead.email,
-        subject,
-        content,
-        conv.id,
-        lastEmail?.externalMessageId ?? null,
-        conv?.externalThreadId ?? null,
-      );
-
-      message = { body: content, subject };
-    }
-
-    return res.status(201).json({ ...message, channel, leadId: Number(leadId) });
+    const [lastEmail] = await db.select().from(emailTable)
+      .where(eq(emailTable.conversationId, conv.id))
+      .orderBy(desc(emailTable.sentAt), desc(emailTable.id)).limit(1);
+    await sendAndSaveEmail(
+      oauthAccount.refreshToken, agentUser.email, lead.email, subject, content, conv.id,
+      lastEmail?.externalMessageId ?? null, conv.externalThreadId ?? null,
+    );
+    return res.status(201).json({ body: content, subject, channel, leadId });
   } catch (err) {
     console.error('POST /api/messages error:', err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -194,7 +157,7 @@ router.post('/', requireAuth, async (req, res) => {
 // take full manual control of a conversation thread.
 router.post('/convert', requireAuth, async (req, res) => {
   try {
-    const { conversationId } = req.body ?? {};
+    const conversationId = recordId(req.body?.conversationId);
     if (!conversationId) {
       return res.status(400).json({ error: 'conversationId is required.' });
     }
@@ -210,16 +173,13 @@ router.post('/convert', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Conversation not found or does not belong to you.' });
     }
 
-    await db
-      .update(conversations)
-      .set({ status: 'converted', updatedAt: new Date() })
-      .where(eq(conversations.id, conversationId));
-
-    await db
-      .update(leads)
-      .set({ aiEnabled: false, updatedAt: new Date() })
-      .where(eq(leads.id, conversation.l_id));
-
+    await db.transaction(async tx => {
+      const now = new Date();
+      await tx.update(conversations).set({ status: 'converted', updatedAt: now })
+        .where(eq(conversations.id, conversationId));
+      await tx.update(leads).set({ aiEnabled: false, updatedAt: now })
+        .where(eq(leads.id, conversation.l_id));
+    });
     return res.status(200).json({ success: true, conversationId });
   } catch (err) {
     console.error('POST /api/messages/convert error:', err);

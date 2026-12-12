@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { OAuth2Client } from 'google-auth-library';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { users, oauthAccounts, leads, leadNotes, userOnboarding } from '../db/schema.js';
 import { checkForLeadAndReply } from './email-helpers.js';
@@ -33,7 +33,7 @@ async function verifyPubSubToken(token) {
   return ticket.getPayload();
 }
 
-async function readNewEmails(oauth, newHistoryId) {
+async function readNewEmails(oauth) {
   const oauth2Client = new OAuth2Client(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
@@ -53,28 +53,24 @@ async function readNewEmails(oauth, newHistoryId) {
     throw new Error('No stored historyId. Initialize it when creating the watch.');
   }
 
-  const historyResponse = await fetch(
-    `https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=${startHistoryId}`,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
-  );
-
-  if (!historyResponse.ok) {
-    throw new Error(await historyResponse.text());
-  }
-
-  const historyData = await historyResponse.json();
-
   const messageIds = new Set();
-
-  for (const history of historyData.history ?? []) {
-    for (const added of history.messagesAdded ?? []) {
-      messageIds.add(added.message.id);
+  let pageToken;
+  let historyId;
+  do {
+    const params = new URLSearchParams({ startHistoryId, labelId: 'INBOX', historyTypes: 'messageAdded' });
+    if (pageToken) params.set('pageToken', pageToken);
+    const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/history?' + params, {
+      headers: { Authorization: 'Bearer ' + accessToken },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error('Gmail history returned status ' + response.status);
+    const data = await response.json();
+    for (const record of data.history ?? []) {
+      for (const added of record.messagesAdded ?? []) messageIds.add(added.message.id);
     }
-  }
+    pageToken = data.nextPageToken;
+    historyId = data.historyId;
+  } while (pageToken);
 
   const emails = [];
 
@@ -85,23 +81,17 @@ async function readNewEmails(oauth, newHistoryId) {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
+        signal: AbortSignal.timeout(10000),
       }
     );
 
-    if (!messageResponse.ok) {
-      continue;
-    }
-
-    emails.push(await messageResponse.json());
+    if (messageResponse.status === 404) continue;
+    if (!messageResponse.ok) throw new Error('Gmail message returned status ' + messageResponse.status);
+    const message = await messageResponse.json();
+    if (!message.labelIds?.includes('SENT')) emails.push(message);
   }
-
-  // Save the new history ID so the next webhook call starts from here
-  await db
-    .update(oauthAccounts)
-    .set({ lastHistoryId: newHistoryId })
-    .where(eq(oauthAccounts.id, oauth.id));
-
-  return emails;
+  if (typeof historyId !== 'string' || !/^\d+$/.test(historyId)) throw new Error('Invalid Gmail history ID');
+  return { emails, historyId };
 }
 
 /* Builds the agentInfo object expected by the AI reply pipeline.
@@ -159,33 +149,31 @@ async function buildAgentInfo(userId) {
  *   - Saves inbound lead reply emails and sends AI-generated threaded replies
  */
 pubsubEmailWebhook.post('/gmail', async (req, res) => {
-  // Authentication layer
+  const sender = process.env.GOOGLE_PUB_SUB_AUTH_SERVICE_ACCOUNT;
+  if (!pubSubAudience || !sender) return res.sendStatus(503);
+  const auth = req.get('Authorization');
+  if (!auth?.startsWith('Bearer ')) return res.sendStatus(401);
   try {
-    const auth = req.headers.authorization;
+    const identity = await verifyPubSubToken(auth.slice(7));
+    if (identity?.email !== sender || identity.email_verified !== true) return res.sendStatus(401);
+  } catch {
+    return res.sendStatus(401);
+  }
 
-    if (!auth?.startsWith('Bearer ')) {
-      return res.status(401).send('Unauthorized');
-    }
+  let pubSubMsgDecoded;
+  try {
+    pubSubMsgDecoded = JSON.parse(Buffer.from(req.body.message.data, 'base64').toString('utf8'));
+    if (typeof pubSubMsgDecoded.emailAddress !== 'string') return res.sendStatus(400);
+  } catch {
+    return res.sendStatus(400);
+  }
 
-    const token = auth.substring(7);
-
-    const payload = await verifyPubSubToken(token);
-
-    if (payload.email !== process.env.GOOGLE_PUB_SUB_AUTH_SERVICE_ACCOUNT) {
-      return res.sendStatus(401);
-    }
-
-    const pubSubMsgEncoded = req.body.message.data;
-
-    const pubSubMsgDecoded = JSON.parse(
-      Buffer.from(pubSubMsgEncoded, 'base64').toString('utf8')
-    );
-
+  try {
     const [oauthAcc] = await db
       .select()
       .from(oauthAccounts)
       .innerJoin(users, eq(oauthAccounts.userId, users.id))
-      .where(eq(users.email, pubSubMsgDecoded.emailAddress))
+      .where(and(eq(users.email, pubSubMsgDecoded.emailAddress.toLowerCase()), eq(oauthAccounts.provider, 'google')))
       .limit(1);
 
     if (!oauthAcc) {
@@ -193,9 +181,9 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
       return res.sendStatus(200); // Ignore unrecognized email
     }
 
-    let rawEmails;
+    let result;
     try {
-      rawEmails = await readNewEmails(oauthAcc.oauth_accounts, pubSubMsgDecoded.historyId);
+      result = await readNewEmails(oauthAcc.oauth_accounts);
     } catch (err) {
       if (isExpiredTokenError(err)) {
         // The stored refresh token is expired or revoked. We cannot redirect
@@ -210,7 +198,7 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
       throw err;
     }
 
-    if (rawEmails.length === 0) return res.sendStatus(200);
+    const { emails: rawEmails, historyId } = result;
 
     // Run both pipelines concurrently:
     //   1. New lead detection + initial outreach
@@ -297,14 +285,17 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
           agentInfo,
         );
 
-        console.log('Leads accepted:', verifiedLeads);
+        console.log('Gmail leads accepted:', verifiedLeads.length);
       }
     }
 
-    res.sendStatus(200);
+    await db.update(oauthAccounts).set({ lastHistoryId: historyId })
+      .where(and(eq(oauthAccounts.id, oauthAcc.oauth_accounts.id),
+        sql`${oauthAccounts.lastHistoryId}::numeric < ${historyId}::numeric`));
+    return res.sendStatus(200);
   } catch (err) {
-    console.error(err);
-    res.sendStatus(401);
+    console.error('Gmail ingestion failed:', err.code ?? err.message);
+    return res.sendStatus(502);
   }
 });
 

@@ -18,6 +18,8 @@ mock.module('../db/schema.js', {
     users: {},
     oauthAccounts: {},
     leads: {},
+    leadNotes: {},
+    userOnboarding: {},
   },
 });
 
@@ -57,7 +59,8 @@ global.fetch = async (url, options) => {
 process.env.MICROSOFT_WEBHOOK_CLIENT_STATE = 'test-secret';
 
 import express from 'express';
-import outlookEmailWebhook from '../src/outlook-email-webhook.js';
+mock.module('../src/email-helpers.js', { namedExports: { checkForLeadAndReply: async () => {} } });
+const { default: outlookEmailWebhook } = await import('../src/outlook-email-webhook.js');
 
 // Build a minimal Express app for route testing
 const app = express();

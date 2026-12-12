@@ -30,6 +30,7 @@ async function gmailRequest(gmailAuthClient, path, options = {}) {
     `https://gmail.googleapis.com/gmail/v1/${path}`,
     {
       ...restOptions,
+      signal: AbortSignal.timeout(15000),
       headers: {
         Authorization: `Bearer ${token}`,
         ...(callerHeaders || {}),
@@ -87,6 +88,7 @@ export async function getMessage(gmailAuthClient, messageId) {
  *   The Gmail API send response object: { id, threadId, labelIds }
  */
 export async function sendEmail(gmailAuthClient, to, subject, body) {
+  if (!to || !subject || /[\r\n]/.test(to + subject)) throw new Error('Invalid outgoing mail headers');
   const messageParts = [
     `To: ${to}`,
     `Subject: ${subject}`,
@@ -136,6 +138,7 @@ export async function sendEmail(gmailAuthClient, to, subject, body) {
  *   The Gmail API send response object: { id, threadId, labelIds }
  */
 export async function sendReply(gmailAuthClient, to, subject, body, inReplyToMessageId, threadId) {
+  if (!to || !subject || /[\r\n]/.test(to + subject + inReplyToMessageId)) throw new Error('Invalid outgoing mail headers');
   // Ensure the subject has the "Re: " prefix so mail clients thread it correctly.
   const replySubject = subject.startsWith('Re: ') ? subject : `Re: ${subject}`;
 

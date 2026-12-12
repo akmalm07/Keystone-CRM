@@ -29,16 +29,33 @@ export const api = {
   getProperties: ()             => request<Property[]>('api/properties'),
   getMessages:   ()             => request<Message[]>('api/messages'),
 
-  // Notes are scoped to a lead. The backend exposes them under /api/leads/:id/notes.
   postNote: (body: { leadId: string; content: string }) =>
-    request(`api/leads/${body.leadId}/notes`, {
+    request('api/notes', {
       method: 'POST',
-      body: JSON.stringify({ note: body.content }),
+      body: JSON.stringify(body),
     }),
 
   // Outbound messages. For email, `subject` must be provided by the caller.
   postMessage: (body: { leadId: string; content: string; channel: 'sms' | 'email'; subject?: string }) =>
     request('api/messages', { method: 'POST', body: JSON.stringify(body) }),
+}
+
+export async function sendInitialOutreach(leadId: string, mode: 'ai' | 'manual', messages?: {
+  smsMessage?: string | null
+  emailSubject?: string | null
+  emailBody?: string | null
+}) {
+  if (mode === 'ai') {
+    await request(`api/leads/${leadId}/send-initial`, { method: 'POST', body: JSON.stringify({ mode }) })
+    return
+  }
+  const sending = []
+  if (messages?.smsMessage) sending.push(api.postMessage({ leadId, channel: 'sms', content: messages.smsMessage }))
+  if (messages?.emailBody) sending.push(api.postMessage({
+    leadId, channel: 'email', content: messages.emailBody, subject: messages.emailSubject ?? undefined,
+  }))
+  const results = await Promise.allSettled(sending)
+  if (results.some(result => result.status === 'rejected')) throw new Error('Delivery failed')
 }
 
 export interface Lead {

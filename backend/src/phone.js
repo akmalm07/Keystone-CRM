@@ -2,6 +2,7 @@ import 'dotenv/config'
 
 import twilio from 'twilio';
 import Telnyx from 'telnyx';
+import { smsNumber } from './validation.js';
 
 
 export const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_API_KEY_SID && process.env.TWILIO_API_KEY_SECRET ? twilio(
@@ -12,13 +13,18 @@ export const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO
 
 
 export const telnyx = process.env.TELNYX_API_KEY ? new Telnyx({ apiKey: process.env.TELNYX_API_KEY }) : null;
+export const passwordEmailConfigured = Boolean(process.env.TWILIO_API_KEY_SID && process.env.TWILIO_API_KEY_SECRET && process.env.TWILIO_FROM_EMAIL);
+export const smsOwnerEmail = process.env.SMS_OWNER_EMAIL?.trim().toLowerCase();
+export const smsConfigured = Boolean(telnyx && process.env.TELNYX_PHONE_NUMBER && smsOwnerEmail);
 
 export async function sendSMS(to, body) {
   try {
-    if (!telnyx) throw new Error('TELNYX_API_KEY is not configured');
+    if (!smsConfigured) throw new Error('SMS delivery is not configured');
+    const recipient = smsNumber(to);
+    if (!recipient) throw new Error('Invalid SMS recipient');
     const response = await telnyx.messages.send({
       from: process.env.TELNYX_PHONE_NUMBER,
-      to,
+      to: recipient,
       text: body,
     });
 
@@ -29,7 +35,7 @@ export async function sendSMS(to, body) {
       raw: response,
     };
   } catch (error) {
-    console.error('Telnyx SMS failed:', error);
+    console.error('Telnyx SMS failed:', error.status ?? error.name);
 
     return {
       success: false,
@@ -40,16 +46,18 @@ export async function sendSMS(to, body) {
 }
 
 export async function sendEmail(email, subject, html, text = '') {
+  if (!passwordEmailConfigured) throw new Error('Password email provider is not configured');
   const response = await fetch(
   'https://comms.twilio.com/v1/Emails',
   {
     method: 'POST',
+    signal: AbortSignal.timeout(10000),
     headers: {
       'Content-Type': 'application/json',
       Authorization:
         'Basic ' +
         Buffer.from(
-          `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`
+          `${process.env.TWILIO_API_KEY_SID}:${process.env.TWILIO_API_KEY_SECRET}`
         ).toString('base64'),
     },
     body: JSON.stringify({
@@ -71,5 +79,5 @@ export async function sendEmail(email, subject, html, text = '') {
   }
 );
 
-console.log(await response.json());
+  if (!response.ok) throw new Error(`Password email provider returned ${response.status}`);
 }

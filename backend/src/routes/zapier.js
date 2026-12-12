@@ -45,7 +45,7 @@ router.post('/zapier/:source', async (req, res) => {
   try {
     const result = await db.execute(sql`
       WITH owner AS (
-        SELECT id FROM users WHERE lower(email) = ${ownerEmail} LIMIT 1
+        SELECT id FROM users WHERE lower(email) = ${ownerEmail} AND email_confirmed LIMIT 1
       ), imported AS (
         INSERT INTO leads (user_id, property_id, source, zapier_delivery_id, name, email, phone, status, ai_enabled)
         SELECT owner.id, (
@@ -65,7 +65,7 @@ router.post('/zapier/:source', async (req, res) => {
       SELECT (SELECT id FROM owner) AS owner_id, (SELECT id FROM imported) AS lead_id
     `);
     const { owner_id: ownerId, lead_id: leadId } = result.rows[0];
-    if (!ownerId) return res.status(503).json({ error: 'The configured Keystone account does not exist.' });
+    if (!ownerId) return res.status(503).json({ error: 'The configured Keystone account must exist and have a verified email.' });
     if (!leadId) return res.status(200).json({ duplicate: true });
     return res.status(201).json({ leadId });
   } catch (error) {

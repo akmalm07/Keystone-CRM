@@ -42,8 +42,10 @@ export interface RawLead {
   id: number
   status: string
   createdAt: string
+  updatedAt?: string
   name?: string | null
   source?: string | null
+  sourceId?: string | null
   aiEnabled?: boolean
   propertyId?: number | null // Added propertyId
   phone?: string | null
@@ -262,13 +264,13 @@ function buildKpiCards(
 // ---------------------------------------------------------------------------
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  new:       { label: 'New',         color: 'bg-blue-500'    },
-  active:    { label: 'Active',      color: 'bg-emerald-500' },
-  cold:      { label: 'Cold',        color: 'bg-slate-400'   },
-  converted: { label: 'AI Disabled', color: 'bg-orange-400'  },
+  unverified: { label: 'Unverified', color: 'bg-orange-400' },
+  active:     { label: 'Active', color: 'bg-emerald-500' },
+  ready:      { label: 'Ready', color: 'bg-blue-500' },
+  archived:   { label: 'Archived', color: 'bg-slate-400' },
 }
 
-const STATUS_ORDER = ['new', 'active', 'cold', 'converted']
+const STATUS_ORDER = ['unverified', 'active', 'ready', 'archived']
 
 function buildStatusBars(leadsByStatus: RawLeadsByStatus[]): StatusBar[] {
   const total = leadsByStatus?.reduce((sum, s) => sum + s.count, 0) || 0

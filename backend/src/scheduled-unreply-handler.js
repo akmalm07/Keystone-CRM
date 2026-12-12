@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { OAuth2Client } from 'google-auth-library';
+import { requireScheduler } from './middleware/requireScheduler.js';
 import { eq, and, lte, or, isNull, lt } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { conversations, leads, oauthAccounts, users } from '../db/schema.js';
@@ -15,7 +15,6 @@ import {
   saveLeadTask,
 } from './load-lead-helpers.js';
 
-const client = new OAuth2Client();
 
 const scheduledUnreplyRouter = Router();
 
@@ -31,16 +30,7 @@ const scheduledUnreplyRouter = Router();
  * Throws:
  *   If the token is missing, invalid, or issued by the wrong service account
  */
-async function verifySchedulerToken(authHeader) {
-  const token = authHeader?.replace('Bearer ', '');
 
-  const ticket = await client.verifyIdToken({
-    idToken: token,
-    audience: process.env.SCHEDULER_URL,
-  });
-
-  return ticket.getPayload();
-}
 
 /* Sends a follow-up email for a single active conversation where the lead
  * has not replied since the last agent message, or has never replied at all.
@@ -68,6 +58,8 @@ async function processConversation(conversation) {
     console.warn(`Skipping conversation ${conversation.id} — lead not found or has no email.`);
     return;
   }
+
+  if (!lead.aiEnabled || !['active', 'ready'].includes(lead.status)) return;
 
   // Load the agent's Gmail OAuth credentials via the lead's userId.
   const oauthResults = await db
@@ -205,19 +197,8 @@ async function processConversation(conversation) {
  *   - Marks conversations as 'cold' when unansweredFollowups reaches 4
  *   - Optionally inserts lead notes and tasks based on AI recommendations
  */
-scheduledUnreplyRouter.get('/unreply/daily', async (req, res) => {
-  // Authorization layer — same pattern as shaduled-gmail-watch.js
-  const auth = req.headers.authorization;
-
-  try {
-    const payload = await verifySchedulerToken(auth);
-
-    if (payload.email !== process.env.SCHEDULER_AUTH_SERVICE_ACCOUNT) {
-      return res.status(401).send('Unauthorized');
-    }
-  } catch {
-    return res.status(401).send('Unauthorized');
-  }
+scheduledUnreplyRouter.get('/unreply/daily', requireScheduler, async (_req, res) => {
+  if (process.env.AUTOMATIC_OUTREACH !== 'true') return res.json({ success: 0, failed: 0, cold: 0 });
 
   // Logic layer
 

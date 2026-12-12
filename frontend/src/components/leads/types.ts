@@ -3,6 +3,8 @@ import type { LeadSortKey } from './LeadFormShared'
 
 export interface Lead extends ApiLead {
   propertyId?: number | null
+  sourceId?: string | null
+  aiEnabled?: boolean
 }
 
 export type MessageMode = 'ai' | 'manual' | 'none'
@@ -48,7 +50,7 @@ export const EMPTY_REFER_FORM: ReferLeadFormData = {
   sourceId:     '',
   propertyId:   '',
   notes:        '',
-  messageMode:  'ai',
+  messageMode:  'none',
   smsMessage:   '',
   emailSubject: '',
   emailBody:    '',
@@ -60,7 +62,7 @@ export function leadToForm(lead: Lead): ReferLeadFormData {
     email:        lead.email   ?? '',
     phone:        lead.phone   ?? '',
     source:       (lead.source ?? 'referral') as ReferLeadFormData['source'],
-    sourceId:     '',
+    sourceId:     lead.sourceId ?? '',
     propertyId:   lead.propertyId ? String(lead.propertyId) : '',
     notes:        '',
     messageMode:  'ai',

@@ -27,7 +27,7 @@ export default function HomePage() {
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">Keystone brings leads, conversations, and property context into one focused workspace—so follow-up stays personal and nothing falls through the cracks.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/demo" className={publicPrimary}>Try the interactive demo <ArrowRight size={16} className="text-[#f2b563]" aria-hidden="true" /></Link>
-              <Link to="/request-access" className={publicSecondary}>Request access</Link>
+              <Link to="/login?mode=signup" className={publicSecondary}>Create an account</Link>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-600">
               {['Email + SMS in one view', 'Lead context, not noise', 'Built-in follow-up signals'].map(item => (
@@ -44,7 +44,7 @@ export default function HomePage() {
                 From listing inquiry <span className="block text-slate-600">to Keystone.</span>
               </h2>
               <p className="mt-3 max-w-md leading-7 text-slate-700">Connect your lead sources through Zapier so new inquiries land in your workspace, ready for review.</p>
-              <Link to="/request-access" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Request access <ArrowRight size={15} aria-hidden="true" /></Link>
+              <Link to="/login?mode=signup" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">Create an account <ArrowRight size={15} aria-hidden="true" /></Link>
             </div>
             <div className="grid gap-6 sm:grid-cols-2">
               <div className="border-t border-slate-200 pt-5">

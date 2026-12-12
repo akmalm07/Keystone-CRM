@@ -223,7 +223,7 @@ export default function DemoPage() {
     <div className="min-h-screen bg-[#f7f8fa] text-[#172033]">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
         <PublicBrand />
-        <Link to="/request-access" className={publicSecondary}>Request access <ArrowRight size={15} aria-hidden="true" /></Link>
+        <Link to="/login?mode=signup" className={publicSecondary}>Create an account <ArrowRight size={15} aria-hidden="true" /></Link>
       </header>
       <main className="mx-auto max-w-7xl px-5 pb-14 sm:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4 pt-4 sm:pt-8">

@@ -35,6 +35,8 @@ export const entityTypeEnum = pgEnum('entity_type', ['lead', 'conversation', 'em
 export const sourceEnum = pgEnum('source_type', ['zillow', 'realtor', 'referral', 'email', 'unknown', 'streeteasy']);
 
 export const authorizedSignupEmails = pgTable('authorized_signup_emails', {
+  inviteDigest: text('invite_digest'),
+  inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true }),
   email: text('email').primaryKey(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -70,6 +72,7 @@ export const contactTypeEnum = pgEnum('contact_type', ['sms', 'email', 'off', 'b
 */
 
 export const users = pgTable('users', {
+  sessionVersion: integer('session_version').default(0).notNull(),
   id: serial('id').primaryKey(),
 
   email: text('email')
@@ -265,7 +268,7 @@ export const leads = pgTable('leads', {
   // An agent can assign it manually later.
   propertyId: integer('property_id')
     .references(() => properties.id, {
-      onDelete: 'cascade',
+      onDelete: 'set null',
     }),
 
   userId: integer('user_id')

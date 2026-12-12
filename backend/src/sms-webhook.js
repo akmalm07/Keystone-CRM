@@ -2,8 +2,9 @@ import twilio from 'twilio';
 import express from 'express';
 import { db } from '../db/index.js';
 import { leads, conversations, leadTasks, users, userOnboarding } from '../db/schema.js';
-import { eq } from 'drizzle-orm';
-import { sendSMS } from './phone.js';
+import { and, eq, desc, inArray } from 'drizzle-orm';
+import { sendSMS, smsOwnerEmail } from './phone.js';
+import { isOptOut } from './ai/sms-reply.js';
 import {
   loadSmsHistory,
   findOrCreateSmsConversation,
@@ -22,6 +23,8 @@ const router = express.Router();
 // Used to validate that incoming requests are genuinely from Twilio.
 // Requires TWILIO_AUTH_TOKEN (not the API Key Secret) in your .env file.
 const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
+const inboundNumber = process.env.TWILIO_INBOUND_NUMBER;
+const webhookUrl = process.env.BASE_URL && new URL('/webhook/sms', process.env.BASE_URL).href;
 
 /* Returns an empty TwiML response. Twilio requires a 200 with a TwiML body
  * (or no body) — we always reply via REST API instead of TwiML, so this is
@@ -62,7 +65,8 @@ function respondEmpty(res) {
 router.post('/sms', express.urlencoded({ extended: false }), async (req, res) => {
   // Validate that this request is genuinely from Twilio.
   const twilioSignature = req.headers['x-twilio-signature'];
-  const webhookUrl = `${process.env.BASE_URL}/webhook/sms`;
+  if (!twilioAuthToken || !smsOwnerEmail || !inboundNumber || !webhookUrl) return res.sendStatus(503);
+  if (typeof twilioSignature !== 'string' || !req.is('application/x-www-form-urlencoded')) return res.sendStatus(403);
 
   const isValid = twilio.validateRequest(
     twilioAuthToken,
@@ -80,7 +84,8 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
   const inboundText = req.body.Body;
   const inboundMessageSid = req.body.MessageSid;
 
-  if (!fromNumber || !inboundText) {
+  if (typeof fromNumber !== 'string' || typeof inboundText !== 'string' || typeof inboundMessageSid !== 'string' ||
+      !inboundMessageSid || !inboundText || req.body.To !== inboundNumber) {
     return res.status(400).send('Bad Request');
   }
 
@@ -91,20 +96,16 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
     const leadResults = await db
       .select()
       .from(leads)
-      .where(eq(leads.phone, fromNumber))
+      .innerJoin(users, eq(users.id, leads.userId))
+      .where(and(eq(leads.phone, fromNumber), eq(users.email, smsOwnerEmail),
+        eq(users.emailConfirmed, true), inArray(leads.status, ['active', 'ready'])))
+      .orderBy(desc(leads.updatedAt), desc(leads.id))
       .limit(1);
 
-    const lead = leadResults[0] || null;
+    const lead = leadResults[0]?.leads;
 
     // Gate 1: Unknown sender — do not generate an AI reply.
     if (!lead) {
-      console.warn(`Inbound SMS from unknown number: ${fromNumber} — ignoring.`);
-      return respondEmpty(res);
-    }
-
-    // Gate 2: Agent has disabled AI for this lead — do not auto-reply.
-    if (lead.aiEnabled === false) {
-      console.log(`Lead ${lead.id} has aiEnabled=false — skipping auto-reply.`);
       return respondEmpty(res);
     }
 
@@ -112,14 +113,14 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
     // The signature is (leadId, leadPhone) — `fromNumber` is the lead's phone here.
     const conversation = await findOrCreateSmsConversation(lead.id, fromNumber);
 
-    // Gate 3: Conversation is not active (e.g. converted, cold, opted_out).
-    if (conversation.status !== 'active') {
-      console.log(`Conversation ${conversation.id} status=${conversation.status} — skipping auto-reply.`);
+    const saved = await saveSmsMessage(conversation.id, 'inbound', inboundText, inboundMessageSid);
+    if (!saved) return respondEmpty(res);
+    if (isOptOut(inboundText)) {
+      await db.update(conversations).set({ status: 'opted_out', optedOut: true }).where(eq(conversations.id, conversation.id));
       return respondEmpty(res);
     }
-
-    // Save the inbound message — also updates lastLeadMessageAt and resets unansweredFollowups.
-    await saveSmsMessage(conversation.id, 'inbound', inboundText, inboundMessageSid);
+    if (process.env.AUTOMATIC_OUTREACH !== 'true' || !lead.aiEnabled || conversation.optedOut ||
+        conversation.status !== 'active' || conversation.doNotContactUntil > new Date()) return respondEmpty(res);
 
     // Load conversation history, notes, property description, and agent info.
     const [history, notes, propertyDescription, agent, onboarding] = await Promise.all([
@@ -154,7 +155,7 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
     if (optedOut) {
       await db
         .update(conversations)
-        .set({ status: 'opted_out' })
+        .set({ status: 'opted_out', optedOut: true })
         .where(eq(conversations.id, conversation.id));
 
       if (addNote) {
@@ -174,7 +175,8 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
     const twilioMessage = await sendSMS(fromNumber, reply);
 
     // Save the outbound reply — also updates lastAgentMessageAt.
-    await saveSmsMessage(conversation.id, 'outbound', reply, twilioMessage.sid);
+    if (twilioMessage.success) await saveSmsMessage(conversation.id, 'outbound', reply, twilioMessage.messageId);
+    else return respondEmpty(res);
 
     // Persist AI conversation state update if provided.
     if (updateConversationState !== null && updateConversationState !== undefined) {

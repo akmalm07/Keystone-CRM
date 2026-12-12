@@ -18,7 +18,7 @@ import OpenAI from 'openai';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { properties, leads, conversations } from '../db/schema.js';
-import { sendSMS } from './phone.js';
+import { sendSMS, smsConfigured, smsOwnerEmail } from './phone.js';
 import {
   findOrCreateSmsConversation,
   saveSmsMessage,
@@ -514,13 +514,12 @@ export async function sendInitialSms(lead, message = null, agentInfo = null) {
   }
 
   // Guard: AI may return null on failure. Don't send empty SMS.
-  if (!reply) {
-    console.warn(`[sendInitialSms] No reply available for lead ${lead.id} — skipping send.`);
-    return;
-  }
+  if (!reply) throw new Error('Could not generate an SMS.');
+  if (conversation.optedOut || conversation.status === 'opted_out') throw new Error('Lead opted out of SMS.');
 
   const twilioMessage = await sendSMS(lead.phone, reply);
-  await saveSmsMessage(conversation.id, 'outbound', reply, twilioMessage?.sid ?? null);
+  if (!twilioMessage.success) throw new Error('SMS delivery failed.');
+  await saveSmsMessage(conversation.id, 'outbound', reply, twilioMessage.messageId);
 }
 
 /**
@@ -559,10 +558,8 @@ export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, mess
   }
 
   // Guard: AI may return body=null on failure. Don't send empty email.
-  if (!msg) {
-    console.warn(`[sendInitialEmail] No body available for lead ${lead.id} — skipping send.`);
-    return;
-  }
+  if (!msg || !sub) throw new Error('Could not generate an email.');
+  if (conversation.optedOut || conversation.status === 'opted_out') throw new Error('Lead opted out of email.');
 
   await sendAndSaveEmail(
     oauthRefreshToken,
@@ -588,9 +585,10 @@ export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, mess
  * @param {{ name: string, email: string|null, phone: string|null, brokerage: string|null }|null} agentInfo
  */
 export async function sendInitialMessages(leads, agentEmail, oauthRefreshToken, message = null, subject = null, agentInfo = null) {
+  if (process.env.AUTOMATIC_OUTREACH !== 'true') return;
   for (const lead of leads) {
     try {
-      if (lead.phone) {
+      if (lead.phone && smsConfigured && smsOwnerEmail === agentEmail) {
         await sendInitialSms(lead, message, agentInfo);
       } else if (lead.email) {
         await sendInitialEmail(lead, agentEmail, oauthRefreshToken, message, subject, agentInfo);

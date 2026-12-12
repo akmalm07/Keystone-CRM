@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../../db/index.js';
 import { leads, properties, conversations, email as emailTable, sms as smsTable } from '../../db/schema.js';
-import { eq, desc } from 'drizzle-orm';
+import { and, eq, inArray, ne, desc } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
 
 const router = Router();
@@ -27,11 +27,11 @@ router.get('/', requireAuth, async (req, res) => {
     const sinceCutoff = resolveSinceCutoff(req.query.since);
 
     // ── Leads ────────────────────────────────────────────────────────────────
-    const allLeadsRaw    = await db.select().from(leads).where(eq(leads.userId, userId));
-    const visibleLeads   = allLeadsRaw.filter((l) => l.status !== 'pending_deletion');
+    const visibleLeads = await db.select().from(leads)
+      .where(and(eq(leads.userId, userId), ne(leads.status, 'pending_deletion')));
     const visibleLeadIds = visibleLeads.map((l) => l.id);
 
-    const STATUS_LIST = ['unverified', 'new', 'active', 'cold', 'converted'];
+    const STATUS_LIST = ['unverified', 'active', 'ready', 'archived'];
     const leadsByStatus = STATUS_LIST.map((status) => ({
       status,
       count: visibleLeads.filter((l) => l.status === status).length,
@@ -43,22 +43,22 @@ router.get('/', requireAuth, async (req, res) => {
     const allProperties = await db
       .select({ id: properties.id })
       .from(properties)
-      .where(eq(properties.userId, userId));
+      .where(and(eq(properties.userId, userId), ne(properties.status, 'pending_deletion')));
 
     // ── Conversations & messages ──────────────────────────────────────────────
     let userConversations = [];
     if (visibleLeadIds.length > 0) {
-      const allConvs = await db.select().from(conversations);
-      userConversations = allConvs.filter((c) => visibleLeadIds.includes(c.leadId));
+      userConversations = await db.select({ id: conversations.id, leadId: conversations.leadId }).from(conversations)
+        .where(inArray(conversations.leadId, visibleLeadIds));
     }
 
     const userConvIds    = userConversations.map((c) => c.id);
+    const leadNames = new Map(visibleLeads.map(lead => [lead.id, lead.name]));
     const convToLeadId   = {};
     const convToLeadName = {};
     userConversations.forEach((c) => {
       convToLeadId[c.id]   = c.leadId;
-      const lead = visibleLeads.find((l) => l.id === c.leadId);
-      convToLeadName[c.id] = lead?.name || null;
+      convToLeadName[c.id] = leadNames.get(c.leadId) ?? null;
     });
 
     let allSms = [], allEmails = [];
@@ -66,14 +66,16 @@ router.get('/', requireAuth, async (req, res) => {
       const rawSms = await db
         .select({ id: smsTable.id, conversationId: smsTable.conversationId, direction: smsTable.direction, body: smsTable.body, sentAt: smsTable.sentAt })
         .from(smsTable)
+        .where(inArray(smsTable.conversationId, userConvIds))
         .orderBy(desc(smsTable.sentAt));
-      allSms = rawSms.filter((m) => userConvIds.includes(m.conversationId));
+      allSms = rawSms.map(message => ({ ...message, channel: 'sms' }));
 
       const rawEmails = await db
         .select({ id: emailTable.id, conversationId: emailTable.conversationId, direction: emailTable.direction, body: emailTable.body, sentAt: emailTable.sentAt })
         .from(emailTable)
+        .where(inArray(emailTable.conversationId, userConvIds))
         .orderBy(desc(emailTable.sentAt));
-      allEmails = rawEmails.filter((m) => userConvIds.includes(m.conversationId));
+      allEmails = rawEmails.map(message => ({ ...message, channel: 'email' }));
     }
 
     // ── Needs-attention calculation ───────────────────────────────────────────
@@ -101,22 +103,25 @@ router.get('/', requireAuth, async (req, res) => {
     const inboundInWindow = sinceCutoff ? allInbound.filter((m) => new Date(m.sentAt) >= sinceCutoff) : allInbound;
 
     const inboundMessages = inboundInWindow.map((m) => ({
-      id:        String(m.id),
+      id:        `${m.channel}-${m.id}`,
       direction: m.direction,
       sentAt:    m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
       leadId:    convToLeadId[m.conversationId] ?? null,
-      channel:   allSms.some((s) => s.id === m.id) ? 'sms' : 'email',
+      channel:   m.channel,
     }));
 
-    const leadsForFrontend = leadsInWindow.map((l) => ({
+    const leadsForFrontend = visibleLeads.map((l) => ({
       id:        l.id,
       status:    l.status,
       aiEnabled: l.aiEnabled,
       createdAt: l.createdAt instanceof Date ? l.createdAt.toISOString() : l.createdAt,
       name:      l.name  || null,
       source:    l.source || null,
+      sourceId:  l.sourceId,
       email:     l.email || null,
       phone:     l.phone || null,
+      propertyId: l.propertyId,
+      updatedAt: l.updatedAt,
     }));
 
     // ── Activity feed ─────────────────────────────────────────────────────────
@@ -133,13 +138,13 @@ router.get('/', requireAuth, async (req, res) => {
       : [...allSms, ...allEmails];
 
     const messageActivity = allMessagesInWindow.map((m) => {
-      const isSms = allSms.some((s) => s.id === m.id);
+      const isSms = m.channel === 'sms';
       return {
         id:          `${isSms ? 'sms' : 'email'}_${m.id}`,
         type:        m.direction === 'inbound' ? 'message_received' : 'message_sent',
         description: m.direction === 'inbound'
           ? `${isSms ? 'SMS' : 'Email'} received`
-          : `AI replied via ${isSms ? 'SMS' : 'email'}`,
+          : `${isSms ? 'SMS' : 'Email'} sent`,
         timestamp:   m.sentAt instanceof Date ? m.sentAt.toISOString() : m.sentAt,
         leadName:    convToLeadName[m.conversationId] || null,
       };

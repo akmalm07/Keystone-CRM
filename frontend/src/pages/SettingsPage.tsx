@@ -8,7 +8,6 @@ import {
   Shield,
   CheckCircle2,
   AlertCircle,
-  ExternalLink,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useNavigate } from 'react-router-dom'
@@ -18,12 +17,10 @@ interface IntegrationCardProps {
   icon: React.ReactNode
   title: string
   description: string
-  connected: boolean
-  onConnect: () => void
-  onDisconnect: () => void
+  connected: boolean | null
 }
 
-function IntegrationCard({ icon, title, description, connected, onConnect, onDisconnect }: IntegrationCardProps) {
+function IntegrationCard({ icon, title, description, connected }: IntegrationCardProps) {
   return (
     <div className="flex items-center gap-4 py-4 border-b border-[#f1f5f9] last:border-0">
       <div className="w-10 h-10 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] flex items-center justify-center flex-shrink-0">
@@ -32,7 +29,7 @@ function IntegrationCard({ icon, title, description, connected, onConnect, onDis
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
           <p className="text-sm font-medium text-[#0f172a]">{title}</p>
-          {connected ? (
+          {connected === null ? null : connected ? (
             <span className="flex items-center gap-1 text-xs text-emerald-600">
               <CheckCircle2 className="w-3 h-3" />
               Connected
@@ -46,13 +43,10 @@ function IntegrationCard({ icon, title, description, connected, onConnect, onDis
         </div>
         <p className="text-xs text-[#94a3b8]">{description}</p>
       </div>
-      <Button
-        variant={connected ? 'danger' : 'secondary'}
-        size="sm"
-        onClick={connected ? onDisconnect : onConnect}
-      >
-        {connected ? 'Disconnect' : 'Connect'}
-      </Button>
+      <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-indigo-700"
+        href={BACKEND_URL + 'auth/google/signup'}>
+        {connected ? 'Reconnect' : 'Connect'}
+      </a>
     </div>
   )
 }
@@ -62,10 +56,11 @@ const options: ContactType[] = ['off', 'email', 'sms']
 export function SettingsPage() {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
-  const [googleConnected, setGoogleConnected] = useState(true)
+  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [sentEmail, setSentEmail] = useState(false)
+  const [resetError, setResetError] = useState<string | null>(null)
 
   const initials = user?.name.trim()
     .split(/\s+/)
@@ -88,21 +83,31 @@ export function SettingsPage() {
     })
   }, [user])
 
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch(BACKEND_URL + 'api/onboarding', { credentials: 'include', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (data) setGoogleConnected(data.gmailConnected) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
   const handleChangePassword = async () => {
-    const response = await fetch(`${BACKEND_URL}api/auth/change-password`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify({
-        email: user?.email,
-      }),
-    })
-    if (!response.ok) {
-      throw new Error('Failed to send password reset to email')
+    setResetError(null)
+    setSentEmail(false)
+    try {
+      const response = await fetch(BACKEND_URL + 'api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email: user?.email }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error)
+      setSentEmail(true)
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : 'Could not request a reset email.')
     }
-    setSentEmail(true)
   }
 
   const handleSave = async () => {
@@ -160,16 +165,7 @@ export function SettingsPage() {
       {/* Integrations */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Integrations</CardTitle>
-            <a
-              href="#"
-              className="text-xs text-[#4f46e5] hover:underline flex items-center gap-1"
-            >
-              View docs
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
+          <CardTitle>Integrations</CardTitle>
         </CardHeader>
         <CardContent className="py-0">
           <IntegrationCard
@@ -177,17 +173,7 @@ export function SettingsPage() {
             title="Google / Gmail"
             description="Sync emails and enable Google OAuth login"
             connected={googleConnected}
-            onConnect={() => setGoogleConnected(true)}
-            onDisconnect={() => setGoogleConnected(false)}
           />
-          { /*<IntegrationCard
-            icon={<Mail className="w-5 h-5 text-[#475569]" />}
-            title="Outlook / Microsoft"
-            description="Sync Outlook emails and calendar"
-            connected={false}
-            onConnect={() => {}}
-            onDisconnect={() => {}}
-          /> */}
         </CardContent>
       </Card>
 
@@ -306,10 +292,11 @@ export function SettingsPage() {
                 Change Password
               </Button>
             </div>
+            {resetError && <p role="alert" className="mt-3 text-sm text-red-700">{resetError}</p>}
             {sentEmail && (
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
                 <CheckCircle2 size={18} />
-                Email successfully sent! Please check your inbox or spam.
+                Check your inbox for the password reset link.
               </div>
             )}
           </CardContent>

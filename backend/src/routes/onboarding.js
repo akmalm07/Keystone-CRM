@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../../db/index.js';
 import { users, userOnboarding, oauthAccounts } from '../../db/schema.js';
 import { eq, and } from 'drizzle-orm';
+import { invalidText } from '../validation.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 
 const router = Router();
@@ -25,10 +26,13 @@ router.get('/', requireAuth, async (req, res) => {
 // POST /api/onboarding
 router.post('/', requireAuth, async (req, res) => {
   try {
+    const body = req.body ?? {};
     const {
       brokerage, primaryMarket, leadsPerMonth, leadSources,
       leadSourceOther, contactMethod, teamSize, biggestChallenge, completed,
-    } = req.body ?? {};
+    } = body;
+    const invalid = invalidText(body, { brokerage: 150, primaryMarket: 150, leadSourceOther: 50 });
+    if (invalid) return res.status(400).json({ error: `${invalid} value is invalid.` });
 
     if (completed !== true) {
       return res.status(400).json({ error: 'Onboarding must be submitted as a single complete bundle (completed=true).' });
@@ -45,7 +49,8 @@ router.post('/', requireAuth, async (req, res) => {
       return res.status(400).json({ error: `leadsPerMonth must be one of: ${validLeadsPerMonth.join(', ')}` });
     }
 
-    if (!Array.isArray(leadSources) || leadSources.length === 0) {
+    if (!Array.isArray(leadSources) || leadSources.length === 0 || leadSources.length > 20 ||
+        leadSources.some(source => typeof source !== 'string' || !source.trim() || source.length > 50)) {
       return res.status(400).json({ error: 'leadSources must be a non-empty array.' });
     }
     if (leadSources.includes('other')) {
@@ -88,7 +93,8 @@ router.post('/', requireAuth, async (req, res) => {
       completedAt:     now,
     };
 
-    const [row] = await db
+    const row = await db.transaction(async tx => {
+      const [saved] = await tx
       .insert(userOnboarding)
       .values(values)
       .onConflictDoUpdate({
@@ -108,7 +114,9 @@ router.post('/', requireAuth, async (req, res) => {
       })
       .returning();
 
-    await db.update(users).set({ onboardComplete: true }).where(eq(users.id, req.user.id));
+      await tx.update(users).set({ onboardComplete: true }).where(eq(users.id, req.user.id));
+      return saved;
+    });
     return res.status(200).json({ onboarding: row });
   } catch (err) {
     console.error('POST /api/onboarding error:', err);

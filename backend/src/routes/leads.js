@@ -7,13 +7,17 @@ import {
 } from '../../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { sendInitialMessages } from '../pubsub-webhook-helpers.js';
+import { sendInitialEmail, sendInitialSms } from '../pubsub-webhook-helpers.js';
+import { smsConfigured, smsOwnerEmail } from '../phone.js';
+import { invalidText, recordId, smsNumber } from '../validation.js';
 import { generateSmsAiReply } from '../ai/sms-reply.js';
 import { generateEmailAiReply } from '../ai/email-reply.js';
 
 const router = Router();
 
-const VALID_SOURCES  = ['zillow', 'realtor', 'referral', 'unknown', 'streeteasy'];
+const VALID_SOURCES = ['zillow', 'realtor', 'referral', 'email', 'unknown', 'streeteasy'];
+const contactLimits = { name: 160, email: 254, phone: 40, sourceId: 250, notes: 10000 };
+const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 'unverified' excluded — only set by the ingestion pipeline
 const VALID_STATUSES = ['active', 'ready', 'archived', 'pending_deletion'];
 
@@ -62,7 +66,8 @@ router.get('/', requireAuth, async (req, res) => {
 // GET /api/leads/:id
 router.get('/:id', requireAuth, async (req, res) => {
   try {
-    const leadId = Number(req.params.id);
+    const leadId = recordId(req.params.id);
+    if (!leadId) return res.status(400).json({ error: 'Invalid lead ID.' });
     const [lead] = await db
       .select()
       .from(leads)
@@ -120,7 +125,8 @@ router.get('/:id', requireAuth, async (req, res) => {
  */
 router.post('/:id/generate-draft', requireAuth, async (req, res) => {
   try {
-    const leadId = Number(req.params.id);
+    const leadId = recordId(req.params.id);
+    if (!leadId) return res.status(400).json({ error: 'Invalid lead ID.' });
     const [lead] = await db
       .select()
       .from(leads)
@@ -151,8 +157,9 @@ router.post('/:id/generate-draft', requireAuth, async (req, res) => {
       .sort((a, b) => new Date(b.sentAt) - new Date(a.sentAt))[0];
     if (!latestInbound) return res.status(400).json({ error: 'An inbound message is required before a reply can be drafted.' });
 
+    if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'AI drafting is unavailable.' });
     const [property] = lead.propertyId
-      ? await db.select().from(properties).where(eq(properties.id, lead.propertyId)).limit(1)
+      ? await db.select().from(properties).where(and(eq(properties.id, lead.propertyId), eq(properties.userId, req.user.id))).limit(1)
       : [];
     const notes = await db
       .select({ note: leadNotes.note })
@@ -199,7 +206,11 @@ router.post('/:id/generate-draft', requireAuth, async (req, res) => {
 // POST /api/leads  (Refer a Lead)
 router.post('/', requireAuth, async (req, res) => {
   try {
-    const { name, email, phone, source, sourceId, propertyId, notes: initialNote } = req.body ?? {};
+    const body = req.body ?? {};
+    const { name, email, phone, source, sourceId, propertyId, notes: initialNote } = body;
+    const invalid = invalidText(body, contactLimits);
+    if (invalid) return res.status(400).json({ error: `${invalid} value is invalid.` });
+    if (phone?.trim() && !smsNumber(phone)) return res.status(400).json({ error: 'Invalid phone number.' });
 
     if (!name?.trim()) {
       return res.status(400).json({ error: 'name is required.' });
@@ -217,7 +228,8 @@ router.post('/', requireAuth, async (req, res) => {
     const resolvedSource = VALID_SOURCES.includes(source) ? source : 'referral';
 
     let resolvedPropertyId = null;
-    if (propertyId) {
+    if (propertyId != null && propertyId !== '') {
+      if (!recordId(propertyId)) return res.status(400).json({ error: 'Invalid property ID.' });
       const [prop] = await db
         .select({ id: properties.id })
         .from(properties)
@@ -227,21 +239,24 @@ router.post('/', requireAuth, async (req, res) => {
       resolvedPropertyId = prop.id;
     }
 
-    const [newLead] = await db.insert(leads).values({
-      userId:     req.user.id,
-      name:       name.trim(),
-      email:      email?.trim()    || null,
-      phone:      phone?.trim()    || null,
-      source:     resolvedSource,
-      sourceId:   sourceId?.trim() || null,
-      propertyId: resolvedPropertyId,
-      status:     'active',
-      aiEnabled:  true,
-    }).returning();
+    const newLead = await db.transaction(async tx => {
+      const [lead] = await tx.insert(leads).values({
+        userId:     req.user.id,
+        name:       name.trim(),
+        email:      email?.trim().toLowerCase() || null,
+        phone:      smsNumber(phone),
+        source:     resolvedSource,
+        sourceId:   sourceId?.trim() || null,
+        propertyId: resolvedPropertyId,
+        status:     'active',
+        aiEnabled:  true,
+      }).returning();
 
-    if (initialNote?.trim()) {
-      await db.insert(leadNotes).values({ leadId: newLead.id, note: initialNote.trim() });
-    }
+      if (initialNote?.trim()) {
+        await tx.insert(leadNotes).values({ leadId: lead.id, note: initialNote.trim() });
+      }
+      return lead;
+    });
 
     return res.status(201).json(newLead);
   } catch (err) {
@@ -253,7 +268,8 @@ router.post('/', requireAuth, async (req, res) => {
 // POST /api/leads/verify/:id
 router.post('/verify/:id', requireAuth, async (req, res) => {
   try {
-    const leadId = Number(req.params.id);
+    const leadId = recordId(req.params.id);
+    if (!leadId) return res.status(400).json({ error: 'Invalid lead ID.' });
     const { verify } = req.body ?? {};
 
     if (typeof verify !== 'boolean') {
@@ -271,37 +287,15 @@ router.post('/verify/:id', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Only unverified leads can be acted on via this endpoint.' });
     }
 
-    if (verify === false) {
-      // Hard-delete: remove child records first to avoid FK violations
-      await db.delete(leadNotes).where(eq(leadNotes.leadId, leadId));
-      await db.delete(leadTasks).where(eq(leadTasks.leadId, leadId));
-
-      const leadConversations = await db
-        .select({ id: conversations.id, type: conversations.type })
-        .from(conversations)
-        .where(eq(conversations.leadId, leadId));
-
-      for (const conv of leadConversations) {
-        if (conv.type === 'sms') {
-          await db.delete(smsTable).where(eq(smsTable.conversationId, conv.id));
-        } else if (conv.type === 'email') {
-          await db.delete(emailTable).where(eq(emailTable.conversationId, conv.id));
-        }
-      }
-
-      await db.delete(conversations).where(eq(conversations.leadId, leadId));
-      await db.delete(leads).where(eq(leads.id, leadId));
-
+    const pending = and(eq(leads.id, leadId), eq(leads.userId, req.user.id), eq(leads.status, 'unverified'));
+    if (!verify) {
+      const [deleted] = await db.delete(leads).where(pending).returning({ id: leads.id });
+      if (!deleted) return res.status(409).json({ error: 'The lead was already reviewed.' });
       return res.json({ deleted: true, leadId });
     }
 
-    // verify === true: activate the lead
-    const [updated] = await db
-      .update(leads)
-      .set({ status: 'active', updatedAt: new Date() })
-      .where(eq(leads.id, leadId))
-      .returning();
-
+    const [updated] = await db.update(leads).set({ status: 'active', updatedAt: new Date() }).where(pending).returning();
+    if (!updated) return res.status(409).json({ error: 'The lead was already reviewed.' });
     return res.json({ verified: true, lead: updated });
   } catch (err) {
     console.error('POST /api/leads/verify/:id error:', err);
@@ -312,7 +306,8 @@ router.post('/verify/:id', requireAuth, async (req, res) => {
 // POST /api/leads/:id/send-initial
 router.post('/:id/send-initial', requireAuth, async (req, res) => {
   try {
-    const leadId = Number(req.params.id);
+    const leadId = recordId(req.params.id);
+    if (!leadId) return res.status(400).json({ error: 'Invalid lead ID.' });
     const { mode = 'ai', customMessage, customSubject } = req.body ?? {};
 
     const [lead] = await db
@@ -343,40 +338,33 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
     const contactMethod = onboarding?.contactMethod ?? 'mix';
     const channel = resolveOutreachChannel(contactMethod, lead);
 
-    if (mode === 'ai') {
-      if (channel === 'sms') {
-        await sendInitialMessages([lead], null, null);
-      } else if (channel === 'email') {
-        await sendInitialMessages([lead], agentUser.email, oauthRow.refreshToken);
-      } else if (channel === 'phone') {
-        await db.insert(leadTasks).values({
-          leadId: lead.id,
-          title:  `📞 Call ${lead.name ?? 'lead'} — manual phone outreach required`,
-          dueDate: null,
-        });
-        return res.json({
-          channel: 'phone',
-          mode:    'task_created',
-          message: 'Your contact preference is set to phone calls. A follow-up task has been created.',
-        });
-      } else {
-        return res.json({ error: 'No contact method available for this lead.' });
-      }
-      return res.json({ channel, mode: 'ai', message: 'Message successfully sent!' });
+    if (!['ai', 'custom'].includes(mode)) return res.status(400).json({ error: 'Invalid outreach mode.' });
+    if (!['active', 'ready'].includes(lead.status)) return res.status(409).json({ error: 'Activate the lead before sending.' });
+    if (!channel) return res.status(400).json({ error: 'No contact method is available for this lead.' });
+    if (channel === 'phone') {
+      await db.insert(leadTasks).values({ leadId: lead.id, title: `Call ${lead.name ?? 'lead'}` });
+      return res.json({ channel, mode: 'task_created', message: 'A follow-up call task has been created.' });
     }
-
-    if (mode === 'custom') {
-      if (channel === 'sms') {
-        if (!customMessage) return res.json({ error: 'Custom message not provided' });
-        await sendInitialMessages([lead], null, null, customMessage);
-      } else if (channel === 'email') {
-        if (!customMessage || !customSubject) return res.json({ error: 'Custom message and custom subject not provided' });
-        await sendInitialMessages([lead], agentUser.email, oauthRow.refreshToken, customMessage, customSubject);
-      }
-      return res.json({ channel, mode: 'custom', message: 'Message successfully sent!' });
+    const message = mode === 'custom' && typeof customMessage === 'string' ? customMessage.trim() : null;
+    const subject = mode === 'custom' && typeof customSubject === 'string' ? customSubject.trim() : null;
+    if (mode === 'custom' && (!message || message.length > (channel === 'sms' ? 1600 : 20000) ||
+        (channel === 'email' && (!subject || subject.length > 250 || /[\r\n]/.test(subject))))) {
+      return res.status(400).json({ error: 'Enter a valid message and, for email, a subject.' });
     }
-
-    return res.json({ mode: 'none' });
+    if (mode === 'ai' && !process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'AI drafting is unavailable.' });
+    if (channel === 'sms' && (!smsConfigured || !agentUser?.emailConfirmed || agentUser.email !== smsOwnerEmail)) {
+      return res.status(503).json({ error: 'SMS requires a configured number and a verified account email.' });
+    }
+    if (channel === 'email' && !oauthRow?.refreshToken) return res.status(400).json({ error: 'Connect Gmail before sending email.' });
+    const agentInfo = { name: agentUser.name, email: agentUser.email, phone: agentUser.phone, brokerage: onboarding?.brokerage };
+    try {
+      if (channel === 'email') await sendInitialEmail(lead, agentUser.email, oauthRow.refreshToken, message, subject, agentInfo);
+      else await sendInitialSms(lead, message, agentInfo);
+    } catch (error) {
+      console.error('Initial delivery failed:', error.code ?? error.name);
+      return res.status(502).json({ error: 'The initial message could not be sent.' });
+    }
+    return res.json({ channel, mode, message: 'Message sent.' });
   } catch (err) {
     console.error('POST /api/leads/:id/send-initial error:', err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -386,7 +374,8 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
 // PATCH /api/leads/:id
 router.patch('/:id', requireAuth, async (req, res) => {
   try {
-    const leadId = Number(req.params.id);
+    const leadId = recordId(req.params.id);
+    if (!leadId) return res.status(400).json({ error: 'Invalid lead ID.' });
 
     const [existing] = await db
       .select()
@@ -395,16 +384,22 @@ router.patch('/:id', requireAuth, async (req, res) => {
       .limit(1);
     if (!existing) return res.status(404).json({ error: 'Lead not found.' });
 
-    const { name, email, phone, source, sourceId, propertyId, status, aiEnabled } = req.body ?? {};
+    const body = req.body ?? {};
+    const { name, email, phone, source, sourceId, propertyId, status, aiEnabled } = body;
+    const invalid = invalidText(body, contactLimits);
+    if (invalid) return res.status(400).json({ error: `${invalid} value is invalid.` });
+    if (email?.trim() && !emailFormat.test(email.trim())) return res.status(400).json({ error: 'Invalid email address.' });
+    if (phone?.trim() && !smsNumber(phone)) return res.status(400).json({ error: 'Invalid phone number.' });
     const updates = {};
 
-    if (name     !== undefined) updates.name     = name?.trim()     || null;
-    if (email    !== undefined) updates.email    = email?.trim()    || null;
-    if (phone    !== undefined) updates.phone    = phone?.trim()    || null;
+    if (name !== undefined) updates.name = name?.trim() || null;
+    if (email !== undefined) updates.email = email?.trim().toLowerCase() || null;
+    if (phone !== undefined) updates.phone = smsNumber(phone);
     if (sourceId !== undefined) updates.sourceId = sourceId?.trim() || null;
 
     if (aiEnabled !== undefined) {
-      updates.aiEnabled = Boolean(aiEnabled);
+      if (typeof aiEnabled !== 'boolean') return res.status(400).json({ error: 'aiEnabled must be a boolean.' });
+      updates.aiEnabled = aiEnabled;
     }
 
     if (source !== undefined) {
@@ -419,17 +414,18 @@ router.patch('/:id', requireAuth, async (req, res) => {
         return res.status(400).json({ error: `status must be one of: ${VALID_STATUSES.join(', ')}` });
       }
       updates.status = status;
-      if (status === 'pending_deletion') {
+      if (status === 'pending_deletion' && !existing.deletionDate) {
         const deletionDate = new Date();
         deletionDate.setDate(deletionDate.getDate() + 30);
         updates.deletionDate = deletionDate;
-      }
+      } else if (status !== 'pending_deletion') updates.deletionDate = null;
     }
 
     if (propertyId !== undefined) {
       if (propertyId === null || propertyId === '') {
         updates.propertyId = null;
       } else {
+        if (!recordId(propertyId)) return res.status(400).json({ error: 'Invalid property ID.' });
         const [prop] = await db
           .select({ id: properties.id })
           .from(properties)
@@ -445,7 +441,7 @@ router.patch('/:id', requireAuth, async (req, res) => {
     const [updated] = await db
       .update(leads)
       .set(updates)
-      .where(eq(leads.id, leadId))
+      .where(and(eq(leads.id, leadId), eq(leads.userId, req.user.id)))
       .returning();
 
     return res.json(updated);

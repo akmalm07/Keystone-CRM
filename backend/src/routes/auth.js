@@ -1,22 +1,38 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { createHmac } from 'node:crypto';
 import { db } from '../../db/index.js';
 import { users } from '../../db/schema.js';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createToken } from '../jwt.js';
 import { cookieJson } from '../consts.js';
-import { requireAuth } from '../middleware/requireAuth.js';
-import { sendEmail } from '../phone.js';
-import { canSignUp, signupAccessMessage } from '../signup-access.js';
+import { requireAuth, sessionUser } from '../middleware/requireAuth.js';
+import { passwordEmailConfigured, sendEmail } from '../phone.js';
 
 const router = Router();
 
 const PASSWORD_RESET_SECRET = process.env.PASSWORD_RESET_SECRET || process.env.JWT_SECRET;
 const APP_BASE_URL = process.env.APP_BASE_URL || 'http://localhost:5173';
+const resetExpiry = process.env.TEMP_TOKEN_EXPIRATION || '15m';
+const invalidReset = { error: 'This reset link is invalid or has expired. Please request a new one.' };
+const invalidLogin = { error: 'Email or password is incorrect.' };
+const dummyPasswordHash = bcrypt.hashSync('placeholder for invalid login', 12);
+
+function validEmail(email) {
+  return typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function validPassword(password) {
+  return typeof password === 'string' && password.length >= 8 && Buffer.byteLength(password) <= 72;
+}
+
+function resetVersion(passwordHash) {
+  return createHmac('sha256', PASSWORD_RESET_SECRET).update(passwordHash).digest('base64url');
+}
 
 function safeUser(user) {
-  const { passwordHash, ...rest } = user;
+  const { passwordHash, sessionVersion, ...rest } = user;
   return rest;
 }
 
@@ -24,36 +40,20 @@ function safeUser(user) {
 router.post('/signup', async (req, res) => {
   try {
     const { name, email, password } = req.body ?? {};
-    if (typeof name !== 'string' || !name.trim() || typeof email !== 'string' ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({ error: 'name, email, and password are required' });
+    if (typeof name !== 'string' || !name.trim() || name.length > 160 || !validEmail(email) || !validPassword(password)) {
+      return res.status(400).json({ error: 'Provide a name, a valid email, and a password of at least 8 characters and at most 72 bytes.' });
     }
-    if (!await canSignUp(email)) return res.status(403).json({ error: signupAccessMessage });
-
-    const existing = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, email.toLowerCase().trim()))
-      .limit(1);
-
-    if (existing.length > 0) {
-      return res.status(409).json({ error: 'An account with that email already exists. Try Google or Microsoft sign-in.' });
-    }
-
+    const normalizedEmail = email.trim().toLowerCase();
     const passwordHash = await bcrypt.hash(password, 12);
     const [newUser] = await db.insert(users).values({
       name: name.trim(),
-      email: email.toLowerCase().trim(),
+      email: normalizedEmail,
       passwordHash,
       source: 'manual',
-      // Manual confirmation was previously required by the UI, but the
-      // verification-code endpoint was never implemented. Mark the account
-      // ready here so a successful signup can always reach onboarding.
-      emailConfirmed: true,
-      onboardComplete: false,
-    }).returning();
+    }).onConflictDoNothing({ target: users.email }).returning();
+    if (!newUser) return res.status(409).json({ error: 'An account with that email already exists.' });
 
-    const token = createToken(newUser.id);
+    const token = createToken(newUser.id, newUser.sessionVersion);
     res.cookie('token', token, cookieJson);
     return res.status(201).json({ user: safeUser(newUser) });
   } catch (err) {
@@ -66,7 +66,7 @@ router.post('/signup', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
-    if (!email || !password) {
+    if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 1024) {
       return res.status(400).json({ error: 'email and password are required' });
     }
 
@@ -76,19 +76,11 @@ router.post('/login', async (req, res) => {
       .where(eq(users.email, email.toLowerCase().trim()))
       .limit(1);
 
-    if (!user) {
-      return res.status(401).json({ error: 'No account found with that email address.' });
-    }
-    if (!user.passwordHash || user.source !== 'manual') {
-      return res.status(400).json({ error: 'This account uses Google or Microsoft sign-in. Please use those buttons instead.' });
-    }
+    const passwordHash = user?.source === 'manual' && user.passwordHash;
+    const valid = await bcrypt.compare(password, passwordHash || dummyPasswordHash);
+    if (!passwordHash || !valid) return res.status(401).json(invalidLogin);
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
-    if (!valid) {
-      return res.status(401).json({ error: 'Incorrect password. Please try again.' });
-    }
-
-    const token = createToken(user.id);
+    const token = createToken(user.id, user.sessionVersion);
     res.cookie('token', token, cookieJson);
     return res.json({ user: safeUser(user) });
   } catch (err) {
@@ -104,27 +96,19 @@ router.post('/logout', requireAuth, async (req, res) => {
 });
 
 // GET /api/auth/me
-router.get('/me', requireAuth, async (req, res) => {
-  try {
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, req.user.id))
-      .limit(1);
+router.get('/me', requireAuth, (req, res) => res.json({ user: safeUser(req.user) }));
 
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    return res.json({ user: safeUser(user) });
-  } catch (err) {
-    console.error('GET /api/auth/me error:', err);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
+router.get('/session', async (req, res) => {
+  const user = await sessionUser(req.cookies.token);
+  return res.json({ user: user ? safeUser(user) : null });
 });
 
 // POST /api/auth/change-password  (request reset link)
 router.post('/change-password', async (req, res) => {
   try {
     const { email } = req.body ?? {};
-    if (!email) return res.status(400).json({ error: 'email is required.' });
+    if (!validEmail(email)) return res.status(400).json({ error: 'A valid email is required.' });
+    if (!passwordEmailConfigured) return res.status(503).json({ error: 'Password reset email is currently unavailable.' });
 
     const [user] = await db
       .select()
@@ -138,17 +122,17 @@ router.post('/change-password', async (req, res) => {
     }
 
     const resetToken = jwt.sign(
-      { userId: user.id, email: user.email, purpose: 'password_reset' },
+      { userId: user.id, version: resetVersion(user.passwordHash), purpose: 'password_reset' },
       PASSWORD_RESET_SECRET,
-      { expiresIn: process.env.TEMP_TOKEN_EXPIRATION }
+      { expiresIn: resetExpiry }
     );
     const resetLink = `${APP_BASE_URL}/change-password?token=${resetToken}&changePassword=true`;
 
-    sendEmail(
+    await sendEmail(
       user.email,
-      'Reset your RealCRM password',
-      `<h1>Password Reset Request</h1><p>Hi ${user.name ?? 'there'},</p>` +
-      `<p>Click the link below to set a new password. This link expires in <strong>15 minutes</strong>.</p>` +
+      'Reset your Keystone CRM password',
+      '<h1>Password Reset Request</h1>' +
+      '<p>Click the link below to set a new password.</p>' +
       `<p><a href="${resetLink}" style="background:#4f46e5;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;">Reset My Password</a></p>` +
       `<p>If you did not request this, you can safely ignore this email.</p>`
     ).catch((err) => console.error('Password reset email failed:', err));
@@ -164,22 +148,19 @@ router.post('/change-password', async (req, res) => {
 router.post('/change-password/confirm', async (req, res) => {
   try {
     const { token, newPassword } = req.body ?? {};
-    if (!token || !newPassword) {
-      return res.status(400).json({ error: 'token and newPassword are required.' });
-    }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+    if (typeof token !== 'string' || !validPassword(newPassword)) {
+      return res.status(400).json({ error: 'Provide a reset token and a password of at least 8 characters and at most 72 bytes.' });
     }
 
     let payload;
     try {
-      payload = jwt.verify(token, PASSWORD_RESET_SECRET);
+      payload = jwt.verify(token, PASSWORD_RESET_SECRET, { algorithms: ['HS256'] });
     } catch {
-      return res.status(400).json({ error: 'This reset link is invalid or has expired. Please request a new one.' });
+      return res.status(400).json(invalidReset);
     }
 
-    if (payload.purpose !== 'password_reset') {
-      return res.status(400).json({ error: 'Invalid reset token.' });
+    if (payload.purpose !== 'password_reset' || !payload.exp || !Number.isSafeInteger(payload.userId)) {
+      return res.status(400).json(invalidReset);
     }
 
     const [user] = await db
@@ -188,19 +169,21 @@ router.post('/change-password/confirm', async (req, res) => {
       .where(eq(users.id, payload.userId))
       .limit(1);
 
-    if (!user) return res.status(404).json({ error: 'User not found.' });
-    if (!user.passwordHash || user.source !== 'manual') {
-      return res.status(400).json({ error: 'This account uses Google or Microsoft sign-in and does not have a password.' });
+    if (!user?.passwordHash || user.source !== 'manual' || payload.version !== resetVersion(user.passwordHash)) {
+      return res.status(400).json(invalidReset);
     }
 
     const newPasswordHash = await bcrypt.hash(newPassword, 12);
-    await db.update(users).set({ passwordHash: newPasswordHash }).where(eq(users.id, user.id));
+    const [changed] = await db.update(users)
+      .set({ passwordHash: newPasswordHash, emailConfirmed: true, sessionVersion: user.sessionVersion + 1 })
+      .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash))).returning({ id: users.id });
+    if (!changed) return res.status(400).json(invalidReset);
 
-    sendEmail(
+    if (passwordEmailConfigured) await sendEmail(
       user.email,
-      'Your RealCRM password has been changed',
-      `<h1>Password Changed</h1><p>Hi ${user.name ?? 'there'},</p>` +
-      `<p>Your RealCRM account password was just changed successfully.</p>` +
+      'Your Keystone CRM password has changed',
+      '<h1>Password Changed</h1>' +
+      '<p>Your Keystone CRM account password was just changed.</p>' +
       `<p>If you did not make this change, please contact support immediately.</p>`
     ).catch((err) => console.error('Password change notification email failed:', err));
 

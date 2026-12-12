@@ -105,7 +105,7 @@ const EMAIL_RESPONSE_FORMAT = {
  * @param {{ name: string, email: string|null, phone: string|null, brokerage: string|null }|null} agentInfo
  * @returns {Array<{role: string, content: string}>}
  */
-function buildEmailMessages(lead, conversation, inboundSubject, inboundBody, propertyDescription, history, notes, agentInfo) {
+export function buildEmailMessages(lead, conversation, inboundSubject, inboundBody, propertyDescription, history, notes, agentInfo) {
   const leadName      = lead?.name     ?? null;
   const leadSource    = lead?.source   ?? 'an unknown source';
   const referrerName  = lead?.sourceId ?? null; // sourceId holds the referrer name for referral leads

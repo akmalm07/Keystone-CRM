@@ -31,8 +31,8 @@ import { SortableHeader, HighlightedText } from '../components/leads/LeadFormSha
 type RawLead = RawDashboardData['leads'][number]
 
 const STATUS_FILTERS = [
-  ['all', 'all'], ['unverified', 'unverified'], ['new', 'new'],
-  ['active', 'active'], ['cold', 'cold'], ['AI Disabled', 'converted'],
+  ['all', 'all'], ['unverified', 'unverified'], ['active', 'active'],
+  ['ready', 'ready'], ['archived', 'archived'], ['AI Disabled', 'ai-disabled'],
 ]
 
 export function LeadsPage() {
@@ -70,9 +70,11 @@ export function LeadsPage() {
       phone:      l.phone  ?? '',
       status:     l.status as Lead['status'],
       source:     l.source ?? 'Unknown',
+      sourceId:   l.sourceId,
+      aiEnabled:  l.aiEnabled,
       score:      0,
       createdAt:  l.createdAt,
-      updatedAt:  l.createdAt,
+      updatedAt:  l.updatedAt ?? l.createdAt,
       propertyId: l.propertyId ?? null,
     }))
   }, [cache])
@@ -99,7 +101,8 @@ export function LeadsPage() {
   const handleModalSuccess = useCallback((lead: Lead, warning?: string) => {
     const raw: RawLead = {
       id: Number(lead.id), status: lead.status, createdAt: lead.createdAt,
-      name: lead.name, source: lead.source, propertyId: lead.propertyId,
+      name: lead.name, source: lead.source, propertyId: lead.propertyId, email: lead.email, phone: lead.phone, updatedAt: lead.updatedAt,
+      sourceId: lead.sourceId, aiEnabled: lead.aiEnabled,
     }
     if (modalMode === 'add') { addLead(raw);    if (warning) showToast(warning, 'warning'); else showToast('Lead added successfully!') }
     else                     { updateLead(raw); showToast('Lead updated successfully!') }
@@ -111,6 +114,8 @@ export function LeadsPage() {
     updateLead({
       id: Number(verifyTarget.id), status: 'active', createdAt: verifyTarget.createdAt,
       name: verifyTarget.name, source: verifyTarget.source, propertyId: verifyTarget.propertyId,
+      email: verifyTarget.email, phone: verifyTarget.phone,
+      sourceId: verifyTarget.sourceId, aiEnabled: verifyTarget.aiEnabled,
     })
     setVerifyTarget(null)
     if (warning) showToast(warning, 'warning'); else showToast('Lead verified and activated!')
@@ -149,7 +154,9 @@ export function LeadsPage() {
   }, [deleteTarget, removeLead, showToast])
 
   const filtered = useMemo(() => {
-    const byStatus = statusFilter === 'all' ? leads : leads.filter((l) => l.status === statusFilter)
+    const byStatus = statusFilter === 'all'
+      ? leads
+      : leads.filter(lead => statusFilter === 'ai-disabled' ? lead.aiEnabled === false : lead.status === statusFilter)
     const searched = searchAndRank(byStatus, search, (l) => [l.name, l.email, l.phone, l.source, l.status])
     return sortItems(searched, sort, (item, key) => {
       if (key === 'name')       return item.name
@@ -266,7 +273,7 @@ export function LeadsPage() {
               <div className="divide-y divide-[#e5e7eb]">
                 {filtered.map((lead) => {
                   const isUnverified = lead.status === 'unverified'
-                  const isReady      = lead.status === 'active' || lead.status === 'converted'
+                  const isReady      = lead.status === 'ready'
 
                   // Compare as strings on both sides — propertyOptions.id is a
                   // string, lead.propertyId is number | null, so we normalise both.

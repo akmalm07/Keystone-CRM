@@ -2,7 +2,7 @@ import { CircleDot } from 'lucide-react'
 import type { Lead } from './types'
 
 export function LeadReadyIndicator({ lead }: { lead: Lead }) {
-  const isReady = lead.status === 'active' || lead.status === 'converted'
+  const isReady = lead.status === 'ready'
   const color   = isReady ? 'text-green-500' : 'text-red-500'
   const tooltip = isReady ? 'Lead is ready' : 'Lead is not ready'
   return (

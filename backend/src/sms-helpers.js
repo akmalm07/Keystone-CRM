@@ -7,7 +7,7 @@ import {
   leadTasks,
   properties,
 } from '../db/schema.js';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, asc } from 'drizzle-orm';
 import { generateAiReply } from './ai-helpers.js';
 
 const fromNumber = process.env.TELNYX_PHONE_NUMBER;
@@ -80,7 +80,9 @@ export async function loadSmsHistory(leadId) {
  */
 
 export async function findOrCreateSmsConversation(leadId, toNumber) {
-  const existing = await db
+  return db.transaction(async tx => {
+    await tx.select({ id: leads.id }).from(leads).where(eq(leads.id, leadId)).for('update');
+    const [existing] = await tx
     .select()
     .from(conversations)
     .where(
@@ -89,24 +91,22 @@ export async function findOrCreateSmsConversation(leadId, toNumber) {
         eq(conversations.type, 'sms')
       )
     )
-    .limit(1);
-
-  if (existing.length > 0) {
-    return existing[0];
-  }
+    .orderBy(asc(conversations.id)).limit(1);
+    if (existing) return existing;
 
   // Create a new SMS conversation for this lead.
-  const inserted = await db
+    const [inserted] = await tx
     .insert(conversations)
     .values({
       leadId,
       type: 'sms',
-      initialSender: { phone: fromNumber },
+      initialSender: { phone: fromNumber ?? null },
       initialRecipient: [{ phone: toNumber }],
     })
     .returning();
 
-  return inserted[0];
+    return inserted;
+  });
 }
 
 /* Saves an SMS message (inbound or outbound) to the sms table and updates
@@ -122,32 +122,22 @@ export async function findOrCreateSmsConversation(leadId, toNumber) {
  *   externalMessageId: string | null    — Telnyx MessageSid if available
  */
 export async function saveSmsMessage(conversationId, direction, body, externalMessageId = null) {
-  const now = new Date();
-
-  await db.insert(sms).values({
-    conversationId,
-    direction,
-    body,
-    externalMessageId,
-    sentAt: now,
+  return db.transaction(async tx => {
+    await tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, conversationId)).for('update');
+    if (externalMessageId) {
+      const [duplicate] = await tx.select({ id: sms.id }).from(sms).where(and(
+        eq(sms.conversationId, conversationId), eq(sms.externalMessageId, externalMessageId),
+      )).limit(1);
+      if (duplicate) return null;
+    }
+    const now = new Date();
+    const [message] = await tx.insert(sms).values({ conversationId, direction, body, externalMessageId, sentAt: now }).returning();
+    const updates = direction === 'inbound'
+      ? { lastLeadMessageAt: now, unansweredFollowups: 0 }
+      : { lastAgentMessageAt: now };
+    await tx.update(conversations).set(updates).where(eq(conversations.id, conversationId));
+    return message;
   });
-
-  if (direction === 'inbound') {
-    // Lead replied — update lastLeadMessageAt and reset unansweredFollowups.
-    await db
-      .update(conversations)
-      .set({
-        lastLeadMessageAt: now,
-        unansweredFollowups: 0,
-      })
-      .where(eq(conversations.id, conversationId));
-  } else {
-    // Outbound message sent — update lastAgentMessageAt.
-    await db
-      .update(conversations)
-      .set({ lastAgentMessageAt: now })
-      .where(eq(conversations.id, conversationId));
-  }
 }
 
 /* Generates an AI SMS reply using GPT-4o-mini.

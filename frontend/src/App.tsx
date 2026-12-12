@@ -14,21 +14,16 @@ import HomePage from './pages/HomePage' // New
 import TermsOfServicePage from './pages/TermsOfServicePage' // New
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage' // New
 import { useAuth } from './hooks/useAuth'
+import { DashboardCacheProvider } from './context/DashboardCacheContext'
 import DemoPage from './pages/DemoPage'
-import RequestAccessPage from './pages/RequestAccessPage'
 
 function App() {
   const { isAuthenticated, user, initializing } = useAuth()
   const location = useLocation()
 
   if (location.pathname === '/demo') return <DemoPage />
-  if (location.pathname === '/request-access') return <RequestAccessPage />
+  if (location.pathname === '/request-access') return <Navigate to="/login?mode=signup" replace />
 
-  // Always let the Google OAuth callback page mount first so it can
-  // run the /exchange fetch and set the session cookie before App.tsx
-  // makes any auth-based routing decisions. Without this guard the
-  // initializing → unauthenticated transition races the exchange call
-  // and redirects the user to /login before the cookie is set.
   if (location.pathname === '/google/callback') {
     return (
       <Routes>
@@ -88,7 +83,7 @@ function App() {
       <Route path="/terms" element={<TermsOfServicePage />} /> {/* New */}
       <Route path="/privacy" element={<PrivacyPolicyPage />} /> {/* New */}
 
-      <Route path="/" element={<AppLayout />}>
+      <Route path="/" element={<DashboardCacheProvider key={user?.id}><AppLayout /></DashboardCacheProvider>}>
 
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />

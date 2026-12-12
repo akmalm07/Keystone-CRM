@@ -1,54 +1,17 @@
 import { Router } from 'express';
 import { OAuth2Client } from 'google-auth-library';
-import { eq, and, lt } from 'drizzle-orm';
+import { eq, and, lt, or, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { oauthAccounts } from '../db/schema.js';
 import { isExpiredTokenError } from './gmail.js';
 import { buildReconsentUrl } from './google-auth.js';
 
-const client = new OAuth2Client();
+import { requireScheduler } from './middleware/requireScheduler.js';
 
 const schaduledGmailWatchRouter = Router();
 
-/* Verifies that the incoming request was made by the Google Cloud Scheduler
- * service account by validating the OIDC token in the Authorization header.
- *
- * Parameters:
- *   authHeader: string | undefined — the raw Authorization header value
- *
- * Returns:
- *   The verified token payload
- *
- * Throws:
- *   If the token is missing, invalid, or issued by the wrong service account
- */
-async function verifySchedulerToken(authHeader) {
-  const token = authHeader?.replace('Bearer ', '');
-
-  const ticket = await client.verifyIdToken({
-    idToken: token,
-    audience: process.env.SCHEDULER_URL,
-  });
-
-  return ticket.getPayload();
-}
-
-async function refreshGmailWatch(req, res) {
-
-  // Authorization layer
-  const auth = req.headers.authorization;
-
-  /*
-  try {
-    const payload = await verifySchedulerToken(auth);
-
-    if (payload.email !== process.env.SCHEDULER_AUTH_SERVICE_ACCOUNT) {
-      return res.status(401).send('Unauthorized');
-    }
-  } catch {
-    return res.status(401).send('Unauthorized');
-  }*/
-
+async function refreshGmailWatch(_req, res) {
+  if (!process.env.GMAIL_TOPIC) return res.sendStatus(503);
   // Logic layer
   const oneDayMS = 24 * 60 * 60 * 1000;
 
@@ -58,10 +21,8 @@ async function refreshGmailWatch(req, res) {
     .where(
       and(
         eq(oauthAccounts.provider, 'google'),
-        lt(
-          oauthAccounts.gmailWatchExpiration,
-          new Date(Date.now() + oneDayMS)
-        )
+        or(isNull(oauthAccounts.gmailWatchExpiration),
+          lt(oauthAccounts.gmailWatchExpiration, new Date(Date.now() + oneDayMS)))
       )
     );
 
@@ -90,6 +51,7 @@ async function refreshGmailWatch(req, res) {
         'https://gmail.googleapis.com/gmail/v1/users/me/watch',
         {
           method: 'POST',
+          signal: AbortSignal.timeout(15000),
           headers: {
             Authorization: `Bearer ${accessToken.token}`,
             'Content-Type': 'application/json',
@@ -107,10 +69,11 @@ async function refreshGmailWatch(req, res) {
         );
       }
 
-      const sixDaysMS = 6 * 24 * 60 * 60 * 1000;
+      const watch = await response.json();
 
       await db.update(oauthAccounts).set({
-        gmailWatchExpiration: new Date(Date.now() + sixDaysMS),
+        gmailWatchExpiration: new Date(Number(watch.expiration)),
+        lastHistoryId: sql`coalesce(${oauthAccounts.lastHistoryId}, ${watch.historyId})`,
       }).where(eq(oauthAccounts.id, account.id));
 
       success++;
@@ -140,8 +103,6 @@ async function refreshGmailWatch(req, res) {
   });
 }
 
-schaduledGmailWatchRouter.get('/gmail-watch-reset/daily', async (req, res) => {
-  return refreshGmailWatch(req, res);
-});
+schaduledGmailWatchRouter.get('/gmail-watch-reset/daily', requireScheduler, refreshGmailWatch);
 
 export default schaduledGmailWatchRouter;

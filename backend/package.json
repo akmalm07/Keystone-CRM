@@ -6,30 +6,38 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test test/lead-scoring.test.js",
-    "test:integration": "node --test test/*.test.js"
+    "test": "node --experimental-test-module-mocks --test test/ai-helpers.test.js test/email-webhook-helpers.test.js test/lead-scoring.test.js test/outlook-email-webhook.test.js test/webhook.test.js",
+    "test:integration": "node --test test/release.test.js",
+    "db:migrate": "node db/migrate.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@azure/msal-node": "^5.2.2",
-    "@neondatabase/serverless": "^1.1.0",
+    "@azure/msal-node": "^7.2.4",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
     "google-auth-library": "^10.6.2",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "openai": "^6.41.0",
+    "pg": "^8.23.1",
     "telnyx": "^6.83.0",
     "twilio": "^6.0.2",
     "ws": "^8.21.0"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.10"
+    "drizzle-kit": "^0.31.11"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.28.2"
+    }
   }
 }

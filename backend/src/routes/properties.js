@@ -3,11 +3,34 @@ import { db } from '../../db/index.js';
 import { properties } from '../../db/schema.js';
 import { eq, desc, ne, and, sql } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
+import { invalidText, recordId } from '../validation.js';
 
 const router = Router();
 
 const VALID_STATUSES = ['draft', 'open', 'archived', 'pending_deletion'];
-const VALID_SOURCES  = ['zillow', 'realtor', 'referral', 'unknown'];
+const VALID_SOURCES = ['zillow', 'realtor', 'listing'];
+const textLimits = { addressLine1: 300, addressLine2: 300, description: 10000, externalId: 250 };
+const amounts = { price: [10000000000, false], bathrooms: [1000, false], bedrooms: [2147483648, true], sqft: [2147483648, true] };
+
+function propertyAmounts(body) {
+  const values = {};
+  for (const [key, [limit, integer]] of Object.entries(amounts)) {
+    const raw = body[key];
+    if (raw === undefined) continue;
+    if (raw === null || raw === '') {
+      values[key] = null;
+      continue;
+    }
+    const number = Number(raw);
+    const unit = key === 'price' ? 100 : 10;
+    if ((typeof raw !== 'number' && (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw.trim()))) ||
+        !Number.isFinite(number) || number < 0 || (integer ? number >= limit || !Number.isInteger(number) : Math.round(number * unit) >= limit * unit)) {
+      return { error: `${key} value is invalid.` };
+    }
+    values[key] = integer ? number : String(number);
+  }
+  return { values };
+}
 
 // GET /api/properties
 router.get('/', requireAuth, async (req, res) => {
@@ -30,7 +53,10 @@ router.get('/', requireAuth, async (req, res) => {
 // POST /api/properties
 router.post('/', requireAuth, async (req, res) => {
   try {
-    const { addressLine1, addressLine2, description, status, source, externalId, price, bedrooms, bathrooms, sqft } = req.body ?? {};
+    const body = req.body ?? {};
+    const { addressLine1, addressLine2, description, status, source, externalId } = body;
+    const invalid = invalidText(body, textLimits);
+    if (invalid) return res.status(400).json({ error: `${invalid} value is invalid.` });
 
     if (!addressLine1?.trim()) return res.status(400).json({ error: 'addressLine1 is required.' });
     if (!description?.trim())  return res.status(400).json({ error: 'description is required.' });
@@ -40,15 +66,9 @@ router.post('/', requireAuth, async (req, res) => {
       return res.status(400).json({ error: `status must be one of: ${validCreateStatuses.join(', ')}` });
     }
 
-    const resolvedSource = ['zillow', 'realtor', 'listing'].includes(source) ? source : 'listing';
-
-    if (price     != null && price     !== '' && (isNaN(Number(price))     || Number(price)     < 0)) return res.status(400).json({ error: 'price must be a non-negative number.' });
-    if (bedrooms  != null && bedrooms  !== '' && (isNaN(Number(bedrooms))  || Number(bedrooms)  < 0 || !Number.isInteger(Number(bedrooms))))  return res.status(400).json({ error: 'bedrooms must be a non-negative integer.' });
-    if (bathrooms != null && bathrooms !== '' && (isNaN(Number(bathrooms)) || Number(bathrooms) < 0)) return res.status(400).json({ error: 'bathrooms must be a non-negative number.' });
-    if (sqft      != null && sqft      !== '' && (isNaN(Number(sqft))      || Number(sqft)      < 0 || !Number.isInteger(Number(sqft))))       return res.status(400).json({ error: 'sqft must be a non-negative integer.' });
-
-    const toStr = (v) => (v != null && v !== '' ? String(Number(v)) : null);
-    const toInt = (v) => (v != null && v !== '' ? Number(v)         : null);
+    const resolvedSource = VALID_SOURCES.includes(source) ? source : 'listing';
+    const numeric = propertyAmounts(body);
+    if (numeric.error) return res.status(400).json({ error: numeric.error });
 
     const [newProperty] = await db.insert(properties).values({
       userId:       req.user.id,
@@ -58,10 +78,7 @@ router.post('/', requireAuth, async (req, res) => {
       status,
       source:       resolvedSource,
       externalId:   externalId?.trim() || null,
-      price:        toStr(price),
-      bedrooms:     toInt(bedrooms),
-      bathrooms:    toStr(bathrooms),
-      sqft:         toInt(sqft),
+      ...numeric.values,
     }).returning();
 
     return res.status(201).json(newProperty);
@@ -74,7 +91,8 @@ router.post('/', requireAuth, async (req, res) => {
 // PATCH /api/properties/:id
 router.patch('/:id', requireAuth, async (req, res) => {
   try {
-    const propertyId = Number(req.params.id);
+    const propertyId = recordId(req.params.id);
+    if (!propertyId) return res.status(400).json({ error: 'Invalid property ID.' });
 
     const [existing] = await db
       .select()
@@ -83,8 +101,13 @@ router.patch('/:id', requireAuth, async (req, res) => {
       .limit(1);
     if (!existing) return res.status(404).json({ error: 'Property not found.' });
 
-    const { addressLine1, addressLine2, description, status, source, externalId, price, bedrooms, bathrooms, sqft } = req.body ?? {};
-    const updates = {};
+    const body = req.body ?? {};
+    const { addressLine1, addressLine2, description, status, source, externalId } = body;
+    const invalid = invalidText(body, textLimits);
+    if (invalid) return res.status(400).json({ error: `${invalid} value is invalid.` });
+    const numeric = propertyAmounts(body);
+    if (numeric.error) return res.status(400).json({ error: numeric.error });
+    const updates = numeric.values;
 
     if (addressLine1 !== undefined) updates.addressLine1 = addressLine1?.trim() || existing.addressLine1;
     if (addressLine2 !== undefined) updates.addressLine2 = addressLine2?.trim() || null;
@@ -96,11 +119,11 @@ router.patch('/:id', requireAuth, async (req, res) => {
         return res.status(400).json({ error: `status must be one of: ${VALID_STATUSES.join(', ')}` });
       }
       updates.status = status;
-      if (status === 'pending_deletion') {
+      if (status === 'pending_deletion' && !existing.deletionDate) {
         const deletionDate = new Date();
         deletionDate.setDate(deletionDate.getDate() + 30);
         updates.deletionDate = deletionDate;
-      }
+      } else if (status !== 'pending_deletion') updates.deletionDate = null;
     }
 
     if (source !== undefined) {
@@ -110,33 +133,12 @@ router.patch('/:id', requireAuth, async (req, res) => {
       updates.source = source;
     }
 
-    // Numeric field helper: set to null when explicitly cleared, validate otherwise
-    const applyNumeric = (key, val, isInt) => {
-      if (val === null || val === '') { updates[key] = null; return; }
-      if (val === undefined) return;
-      const n = Number(val);
-      if (isNaN(n) || n < 0 || (isInt && !Number.isInteger(n))) {
-        throw Object.assign(new Error(`${key} is invalid`), { statusCode: 400, field: key });
-      }
-      updates[key] = isInt ? n : String(n);
-    };
-
-    try {
-      applyNumeric('price',     price,     false);
-      applyNumeric('bedrooms',  bedrooms,  true);
-      applyNumeric('bathrooms', bathrooms, false);
-      applyNumeric('sqft',      sqft,      true);
-    } catch (fieldErr) {
-      if (fieldErr.statusCode === 400) {
-        return res.status(400).json({ error: `${fieldErr.field} value is invalid.` });
-      }
-      throw fieldErr;
-    }
+    if (!Object.keys(updates).length) return res.json(existing);
 
     const [updated] = await db
       .update(properties)
       .set(updates)
-      .where(eq(properties.id, propertyId))
+      .where(and(eq(properties.id, propertyId), eq(properties.userId, req.user.id)))
       .returning();
 
     return res.json(updated);

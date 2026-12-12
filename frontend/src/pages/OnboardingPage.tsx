@@ -268,11 +268,10 @@ export function OnboardingPage() {
         <StepHeader
           icon={<Mail size={28} />}
           title="Connect your Gmail"
-          subtitle="We need access to your Gmail inbox to automatically detect and respond to leads."
+          subtitle="Connect your Gmail inbox to import leads and follow their conversations."
         />
         <p className="mb-6 text-sm text-gray-500">
-          Connecting Gmail lets the AI read incoming lead emails and send replies on your behalf.
-          Your data is never shared.
+          Connected inboxes can import lead emails. AI drafting uses message and listing context.
         </p>
         {gmailConnected ? (
           <div className="mb-6 flex items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
@@ -591,7 +590,7 @@ export function OnboardingPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-4 py-12">
       <div className="w-full max-w-lg">
         <div className="rounded-2xl bg-white p-8 shadow-xl ring-1 ring-gray-100">
           <ProgressBar step={step} total={TOTAL_STEPS} />

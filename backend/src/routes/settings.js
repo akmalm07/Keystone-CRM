@@ -8,8 +8,9 @@ const router = Router();
 
 // POST /api/settings/preferences
 router.post('/preferences', requireAuth, async (req, res) => {
-  const { newLeadNotify, newMessageReplyNotify, weeklySummeryNotify } = req.body;
-  if (!newLeadNotify && !newMessageReplyNotify && !weeklySummeryNotify) {
+  const { newLeadNotify, newMessageReplyNotify, weeklySummeryNotify } = req.body ?? {};
+  const values = [newLeadNotify, newMessageReplyNotify, weeklySummeryNotify].filter(value => value !== undefined);
+  if (!values.length || values.some(value => !['sms', 'email', 'both', 'off'].includes(value))) {
     return res.status(400).json({ error: 'Invalid data' });
   }
   try {

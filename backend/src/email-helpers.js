@@ -382,12 +382,6 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
       const lead = leadResults[0] ?? null;
       if (!lead) continue;
 
-      // Skip if the agent has disabled AI for this lead — agent is handling manually.
-      if (lead.aiEnabled === false) {
-        console.log(`[checkForLeadAndReply] Lead ${lead.id} has aiEnabled=false — skipping auto-reply.`);
-        continue;
-      }
-
       // Try to find the conversation this email is replying to.
       // Use In-Reply-To first, then fall back to the Gmail thread ID.
       const conversation = await findExistingEmailConversation(
@@ -396,13 +390,14 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
         gmailThreadId,
       );
 
-      if (!conversation || conversation.status !== 'active') continue;
+      if (!conversation) continue;
 
       // Idempotency guard — skip if we already saved this Gmail message
       const alreadySaved = await db
         .select({ id: emailTable.id })
         .from(emailTable)
-        .where(eq(emailTable.externalMessageId, gmailMessageId))
+        .where(and(eq(emailTable.conversationId, conversation.id),
+          eq(emailTable.externalMessageId, messageIdHeader ?? gmailMessageId)))
         .limit(1);
 
       if (alreadySaved.length > 0) {
@@ -426,6 +421,8 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
         messageIdHeader ?? gmailMessageId,
         new Date(),
       );
+      if (process.env.AUTOMATIC_OUTREACH !== 'true' || !lead.aiEnabled || !['active', 'ready'].includes(lead.status) ||
+          conversation.optedOut || conversation.status !== 'active' || conversation.doNotContactUntil > new Date()) continue;
 
       // Load context for AI reply generation
       const [history, notes, propertyDescription, agent, onboarding] = await Promise.all([

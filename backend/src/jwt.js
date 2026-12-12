@@ -1,24 +1,22 @@
 import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRATION = process.env.JWT_EXPIRATION;
+const JWT_EXPIRATION = process.env.JWT_EXPIRATION || '7d';
 const TEMP_TOKEN_EXPIRATION = '5m';
 
-export function createToken(userId) {
+export function createToken(userId, sessionVersion = 0) {
   return jwt.sign(
-    { id: userId },
+    { id: userId, sessionVersion },
     JWT_SECRET,
     { expiresIn: JWT_EXPIRATION },
   );
 }
 
 export function verifyToken(token) {
-  const payload = jwt.verify(token, JWT_SECRET);
-
-  if (payload && payload.userId && !payload.id) {
-    payload.id = payload.userId;
-  }
-  return payload;
+  const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+  const id = payload.id ?? payload.userId;
+  if (payload.temp || payload.purpose || !Number.isSafeInteger(id) || id < 1) throw new Error('Invalid session');
+  return { ...payload, id };
 }
 
 /* Creates a short-lived temporary token (5 minutes) used during OAuth

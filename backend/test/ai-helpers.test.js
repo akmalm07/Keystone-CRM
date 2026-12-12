@@ -1,5 +1,3 @@
-import 'dotenv/config'
-
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,6 +6,8 @@ import assert from 'node:assert/strict';
 | Mock OpenAI before importing the module under test.
 |--------------------------------------------------------------------------
 */
+
+process.env.OPENAI_API_KEY = 'test-only';
 
 mock.module('openai', { 
   defaultExport: class {
@@ -54,7 +54,15 @@ mock.module('openai', {
   },
 });
 
-const { isOptOut, buildPrompt, generateAiReply } = await import('../src/ai-helpers.js');
+const { isOptOut, generateAiReply } = await import('../src/ai-helpers.js');
+const { buildSmsMessages } = await import('../src/ai/sms-reply.js');
+const { buildEmailMessages } = await import('../src/ai/email-reply.js');
+
+function buildPrompt(channel, lead, conversation, text, subject, property, history, notes) {
+  return channel === 'email'
+    ? buildEmailMessages(lead, conversation, subject, text, property, history, notes)
+    : buildSmsMessages(lead, conversation, text, property, history, notes);
+}
 
 /*
 |--------------------------------------------------------------------------

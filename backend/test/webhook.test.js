@@ -1,9 +1,12 @@
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 
 import assert from 'node:assert/strict';
 
 // We test the pure/exported helpers directly without hitting the DB or network.
-import { checkEmails, matchProperty } from '../src/pubsub-webhook-helpers.js';
+delete process.env.OPENAI_API_KEY;
+process.env.DOTENV_CONFIG_PATH = 'test/nonexistent.env';
+mock.module('../db/index.js', { namedExports: { db: {} } });
+const { checkEmails, matchProperty } = await import('../src/pubsub-webhook-helpers.js');
 
 /*
 |--------------------------------------------------------------------------
@@ -63,7 +66,7 @@ describe('checkEmails', () => {
     const results = await checkEmails([email]);
     assert.equal(results.length, 1);
     assert.equal(results[0].email, 'jane@example.com');
-    assert.equal(results[0].phone, '555-123-4567');
+    assert.equal(results[0].phone, '5551234567');
   });
 
   it('detects lead by keyword in body', async () => {
@@ -106,7 +109,7 @@ describe('checkEmails', () => {
     });
 
     const results = await checkEmails([email]);
-    assert.equal(results[0].phone, '(206) 555-0100');
+    assert.equal(results[0].phone, '2065550100');
   });
 
   it('handles multiple emails and returns one result per lead email', async () => {

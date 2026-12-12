@@ -31,7 +31,7 @@ interface AuthContextValue {
   authLoading: boolean
   authError: string | null
   login: (email: string, password: string) => Promise<void>
-  signup: (name: string, email: string, password: string) => Promise<{ needsConfirmation: boolean }>
+  signup: (name: string, email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   refreshUser: () => Promise<boolean>
 }
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const validateSession = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch(`${BACKEND_URL}api/auth/me`, {
+      const res = await fetch(`${BACKEND_URL}api/auth/session`, {
         credentials: 'include',
       })
 
@@ -53,14 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
         setStatus('unauthenticated')
         return false
-      } else {
-        console.log("I recived the authentication successfully")
-      }
+        }
 
       const data = await res.json()
       setUser(data.user)
-      setStatus('authenticated')
-      return true
+      setStatus(data.user ? 'authenticated' : 'unauthenticated')
+      return Boolean(data.user)
     } catch {
       setUser(null)
       setStatus('unauthenticated')
@@ -70,6 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Check session once on app start
   useEffect(() => {
+    // Remove private dashboard data persisted by earlier releases.
+    for (const key of ['dashboard_cache', 'properties_cache', 'messages_cache']) {
+      try { localStorage.removeItem(key) } catch { /* Storage is unavailable. */ }
+    }
     validateSession()
   }, [validateSession])
 
@@ -82,13 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ email, password }),
-    })
+    }).catch(() => null)
 
-    const data = await res.json().catch(() => ({}))
+    const data = await res?.json().catch(() => ({}))
 
-    if (!res.ok) {
+    if (!res?.ok) {
       setStatus('unauthenticated')
-      const msg = (data as { error?: string }).error ?? 'Login failed'
+      const msg = data?.error ?? 'Could not sign in. Try again.'
       setAuthError(msg)
       throw new Error(msg)
     }
@@ -105,19 +107,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ name, email, password }),
-    })
+    }).catch(() => null)
 
-    const data = await res.json().catch(() => ({}))
+    const data = await res?.json().catch(() => ({}))
 
-    if (!res.ok) {
+    if (!res?.ok) {
       setStatus('unauthenticated')
-      const msg = (data as { error?: string }).error ?? 'Signup failed'
+      const msg = data?.error ?? 'Could not create the account. Try again.'
       setAuthError(msg)
       throw new Error(msg)
     }
 
     await validateSession()
-    return { needsConfirmation: true }
   }, [validateSession])
 
   const logout = useCallback(async () => {

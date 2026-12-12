@@ -1,30 +1,30 @@
 import { useState, useEffect } from 'react'
 import { PublicBrand, publicField, publicPrimary, publicSecondary } from '../components/public/PublicBrand'
 import { useAuth } from '../hooks/useAuth'
-import { Link, useNavigate } from 'react-router-dom'
-import { TriangleAlert } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BACKEND_URL } from '../consts'
 
 export function LoginPage() {
   const { login, signup, authError, authLoading, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
 
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [search, setSearch] = useSearchParams()
+  const mode = search.get('mode') === 'signup' ? 'signup' : 'login'
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [resetLoading, setResetLoading] = useState(false)
+  const [resetMessage, setResetMessage] = useState('')
 
   // Once auth state updates, navigate to the correct page.
   // This is the single place that decides where to send the user.
   useEffect(() => {
     if (!isAuthenticated || !user) return
 
-    if (user.source === 'manual' && !user.emailConfirmed) {
-      navigate('/onboard', { replace: true })
-    } else if (!user.onboardComplete) {
+    if (!user.onboardComplete) {
       navigate('/onboard', { replace: true })
     } else {
       navigate('/dashboard', { replace: true })
@@ -79,6 +79,33 @@ export function LoginPage() {
     }
   }
 
+  const requestPasswordReset = async () => {
+    setLocalError(null)
+    setResetMessage('')
+    if (!email.trim()) {
+      setLocalError('Enter your email address first.')
+      return
+    }
+    setResetLoading(true)
+    try {
+      const response = await fetch(BACKEND_URL + 'api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        setLocalError(result.error)
+        return
+      }
+      setResetMessage(result.message)
+    } catch {
+      setLocalError('Could not request a password reset. Try again.')
+    } finally {
+      setResetLoading(false)
+    }
+  }
+
   const displayError = localError ?? authError
 
   return (
@@ -104,8 +131,9 @@ export function LoginPage() {
                 key={m}
                 type="button"
                 onClick={() => {
-                  setMode(m)
+                  setSearch(m === 'signup' ? { mode: 'signup' } : {}, { replace: true })
                   setLocalError(null)
+                  setResetMessage('')
                 }}
                 className={`flex-1 py-1.5 rounded-md text-sm font-medium transition-colors capitalize ${
                   mode === m
@@ -117,13 +145,6 @@ export function LoginPage() {
               </button>
             ))}
           </div>
-
-          {mode === 'signup' && (
-            <div className="mb-5 flex gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-950">
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
-              <p>Unauthorized emails will not be able to sign up. <Link to="/request-access" className="font-semibold underline underline-offset-2">Request access</Link> to get approved.</p>
-            </div>
-          )}
 
           {/* Google OAuth button */}
           <button
@@ -204,6 +225,14 @@ export function LoginPage() {
                 className={publicField}
               />
             </div>
+
+            {mode === 'login' && (
+              <button type="button" disabled={resetLoading} onClick={requestPasswordReset}
+                className="text-sm font-medium text-indigo-700 hover:underline">
+                {resetLoading ? 'Requesting reset…' : 'Forgot your password?'}
+              </button>
+            )}
+            {resetMessage && <p role="status" className="text-sm text-slate-700">{resetMessage}</p>}
 
             {/* Confirm Password — signup only */}
             {mode === 'signup' && (

@@ -57,7 +57,7 @@ mock.module('openai', {
 });
 
 mock.module('../src/phone.js', {
-  namedExports: { sendSMS: async () => ({ sid: 'SM_mock' }) },
+  namedExports: { sendSMS: async () => ({ success: true, messageId: 'SM_mock' }), smsConfigured: false, smsOwnerEmail: null },
 });
 
 mock.module('../src/sms-helpers.js', {
@@ -80,12 +80,12 @@ mock.module('../src/email-helpers.js', {
 const {
   extractPlainText,
   isLead,
-  regexParseLead,
-  isParseComplete,
   matchProperty,
   checkEmails,
   checkDuplicates,
 } = await import('../src/pubsub-webhook-helpers.js');
+const { parseZillowLead, parseRealtorLead } = await import('../src/lead-detection/platform-parsers.js');
+const { computeConfidence, shouldMarkUnverified, shouldSkipAi } = await import('../src/lead-detection/confidence-scorer.js');
 
 /*
 |--------------------------------------------------------------------------
@@ -183,11 +183,11 @@ describe('isLead', () => {
 
 /*
 |--------------------------------------------------------------------------
-| regexParseLead
+| parseZillowLead
 |--------------------------------------------------------------------------
 */
 
-describe('regexParseLead', () => {
+describe('parseZillowLead', () => {
   const sampleBody = `
     New Lead Notification
     Name: John Smith
@@ -198,94 +198,66 @@ describe('regexParseLead', () => {
   `;
 
   it('extracts email address', () => {
-    const result = regexParseLead(sampleBody);
-    assert.equal(result.email, 'john.smith@example.com');
+    const result = parseZillowLead(sampleBody);
+    assert.equal(result.leadEmail, 'john.smith@example.com');
   });
 
   it('extracts phone number', () => {
-    const result = regexParseLead(sampleBody);
-    assert.ok(result.phone, 'Phone should be extracted');
-    assert.ok(result.phone.includes('555'), 'Phone should contain 555');
+    const result = parseZillowLead(sampleBody);
+    assert.ok(result.leadPhone, 'Phone should be extracted');
+    assert.ok(result.leadPhone.includes('555'), 'Phone should contain 555');
   });
 
   it('extracts property address', () => {
-    const result = regexParseLead(sampleBody);
-    assert.ok(result.property, 'Property should be extracted');
-    assert.ok(result.property.includes('123 Main St'), 'Property should contain address');
+    const result = parseZillowLead(sampleBody);
+    assert.ok(result.propertyAddress, 'Property should be extracted');
+    assert.ok(result.propertyAddress.includes('123 Main St'), 'Property should contain address');
   });
 
   it('extracts Zillow ID', () => {
-    const result = regexParseLead(sampleBody);
-    assert.equal(result.zillowId, '12345678');
+    const result = parseZillowLead(sampleBody);
+    assert.equal(result.sourceId, '12345678');
   });
 
   it('extracts name', () => {
-    const result = regexParseLead(sampleBody);
-    assert.equal(result.name, 'John Smith');
+    const result = parseZillowLead(sampleBody);
+    assert.equal(result.leadName, 'John Smith');
   });
 
   it('returns null for missing fields', () => {
-    const result = regexParseLead('No useful information here.');
-    assert.equal(result.email, null);
-    assert.equal(result.phone, null);
-    assert.equal(result.property, null);
+    const result = parseZillowLead('No useful information here.');
+    assert.equal(result.leadEmail, null);
+    assert.equal(result.leadPhone, null);
+    assert.equal(result.propertyAddress, null);
   });
 
   it('extracts Realtor.com ID', () => {
     const body = 'https://www.realtor.com/realestateandhomes-detail/123-main-st-98765432';
-    const result = regexParseLead(body);
-    assert.equal(result.realtorId, '98765432');
+    const result = parseRealtorLead(body);
+    assert.equal(result.sourceId, '98765432');
   });
 });
 
 /*
 |--------------------------------------------------------------------------
-| isParseComplete
+| lead confidence
 |--------------------------------------------------------------------------
 */
 
-describe('isParseComplete', () => {
-  it('returns true when email, phone, and property are all present', () => {
-    assert.equal(
-      isParseComplete({ email: 'a@b.com', phone: '5551234567', property: '123 Main St' }),
-      true,
-    );
+describe('lead confidence', () => {
+  const fields = {
+    leadEmail: 'a@example.test', leadPhone: '2125550102', leadName: 'Morgan Buyer',
+    propertyAddress: '123 Main St', sourceId: '42', senderPlatform: 'zillow',
+  };
+  it('skips AI when deterministic extraction supplies all fields', () => {
+    assert.equal(shouldSkipAi(computeConfidence(fields)), true);
   });
-
-  it('returns false when email is missing', () => {
-    assert.equal(
-      isParseComplete({ email: null, phone: '5551234567', property: '123 Main St' }),
-      false,
-    );
-  });
-
-  it('returns false when phone is missing', () => {
-    assert.equal(
-      isParseComplete({ email: 'a@b.com', phone: null, property: '123 Main St' }),
-      false,
-    );
-  });
-
-  it('returns false when property is missing', () => {
-    assert.equal(
-      isParseComplete({ email: 'a@b.com', phone: '5551234567', property: null }),
-      false,
-    );
-  });
-
-  it('returns false when all fields are null', () => {
-    assert.equal(
-      isParseComplete({ email: null, phone: null, property: null }),
-      false,
-    );
+  it('marks low-confidence leads for verification', () => {
+    for (const candidate of [{}, { leadEmail: fields.leadEmail }, { leadPhone: fields.leadPhone }]) {
+      assert.equal(shouldMarkUnverified(computeConfidence(candidate)), true);
+    }
   });
 });
-
-/*
-|--------------------------------------------------------------------------
-| matchProperty
-|--------------------------------------------------------------------------
-*/
 
 describe('matchProperty', () => {
   const openProperty = {

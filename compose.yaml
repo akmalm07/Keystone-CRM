@@ -1,0 +1,74 @@
+name: keystone
+
+x-keystone-database: &keystone-database
+  DATABASE_URL: postgresql://keystone:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/keystone
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keystone
+      POSTGRES_USER: keystone
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "keystone", "-d", "keystone"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: keystone-crm:compose
+    pull_policy: never
+    command: ["node", "backend/db/migrate.js"]
+    environment: *keystone-database
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: keystone-crm:compose
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *keystone-database
+      NODE_ENV: production
+      PORT: "8080"
+      FRONTEND_URL: ${APP_ORIGIN:-http://127.0.0.1:5000}
+      APP_BASE_URL: ${APP_ORIGIN:-http://127.0.0.1:5000}
+      BASE_URL: ${APP_ORIGIN:-http://127.0.0.1:5000}
+      ALLOW_LOCAL_HTTP: ${ALLOW_LOCAL_HTTP:-true}
+      TRUST_PROXY_HOPS: "1"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      PASSWORD_RESET_SECRET: ${PASSWORD_RESET_SECRET:?Set PASSWORD_RESET_SECRET in .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      interval: 5s
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:5000}
+    ports:
+      - "${CADDY_BIND_ADDRESS:-127.0.0.1}:5000:5000"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  database:
+  caddy_data:
+  caddy_config:
