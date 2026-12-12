@@ -18,7 +18,7 @@ import pubsubEmailWebhook from './pubsub-email-webhook.js';
 import schaduledGmailWatchRouter from './shaduled-gmail-watch.js';
 import scheduledUnreplyRouter from './scheduled-unreply-handler.js';
 
-import smsWebhookRouter from './sms-webhook.js';
+import smsWebhookRouter, { telnyxSmsWebhook } from './sms-webhook.js';
 
 import authRouter       from './routes/auth.js';
 import settingsRouter   from './routes/settings.js';
@@ -69,6 +69,7 @@ app.use(cors({
   origin: frontendOrigin,
   credentials: true,
 }));
+app.post('/webhook/telnyx/sms', express.raw({ type: 'application/json' }), telnyxSmsWebhook);
 app.use(express.json());
 
 app.use(['/api', '/auth/google'], (req, res, next) => {

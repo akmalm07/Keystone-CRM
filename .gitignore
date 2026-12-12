@@ -28,3 +28,11 @@ dist-ssr
 
 # Browser automation artifacts
 .playwright-cli/
+
+# Terraform working data and deployment inputs
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json

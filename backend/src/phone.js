@@ -8,7 +8,8 @@ const telnyxFromEmail = process.env.TELNYX_FROM_EMAIL?.trim();
 export const telnyx = telnyxApiKey ? new Telnyx({ apiKey: telnyxApiKey }) : null;
 export const passwordEmailConfigured = Boolean(telnyxApiKey && telnyxFromEmail);
 export const smsOwnerEmail = process.env.SMS_OWNER_EMAIL?.trim().toLowerCase();
-export const smsConfigured = Boolean(telnyx && process.env.TELNYX_PHONE_NUMBER && smsOwnerEmail);
+export const telnyxNumber = smsNumber(process.env.TELNYX_PHONE_NUMBER);
+export const smsConfigured = Boolean(telnyx && telnyxNumber && smsOwnerEmail);
 
 export async function sendSMS(to, body) {
   try {
@@ -16,7 +17,7 @@ export async function sendSMS(to, body) {
     const recipient = smsNumber(to);
     if (!recipient) throw new Error('Invalid SMS recipient');
     const response = await telnyx.messages.send({
-      from: process.env.TELNYX_PHONE_NUMBER,
+      from: telnyxNumber,
       to: recipient,
       text: body,
     });
