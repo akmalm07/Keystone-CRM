@@ -58,6 +58,9 @@ app.set('trust proxy', proxyHops);
 app.use(helmet({
   strictTransportSecurity: false,
   crossOriginEmbedderPolicy: false,
+  // OpenStreetMap's tile servers require a Referer and serve "Access blocked"
+  // tiles without one. Send only the origin to other sites, never the full URL.
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   contentSecurityPolicy: {
     directives: {
       imgSrc: ["'self'", 'data:', 'https://tile.openstreetmap.org', 'https://placehold.co'],
