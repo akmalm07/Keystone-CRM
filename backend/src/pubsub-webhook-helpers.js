@@ -18,10 +18,11 @@ import OpenAI from 'openai';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { properties, leads, conversations } from '../db/schema.js';
-import { sendSMS, smsConfigured, smsOwnerEmail } from './phone.js';
+import { smsConfigured } from './phone.js';
+import { smsNumber } from './validation.js';
 import {
   findOrCreateSmsConversation,
-  saveSmsMessage,
+  sendConversationSms,
   generateSmsReply,
 } from './sms-helpers.js';
 import {
@@ -503,7 +504,9 @@ export async function checkDuplicates(parsedLeads, user) {
  * @param {{ name: string, email: string|null, phone: string|null, brokerage: string|null }|null} agentInfo
  */
 export async function sendInitialSms(lead, message = null, agentInfo = null) {
-  const conversation = await findOrCreateSmsConversation(lead.id, lead.phone);
+  const phone = smsNumber(lead.phone);
+  if (!phone) throw new Error('Invalid SMS recipient.');
+  const conversation = await findOrCreateSmsConversation(lead, phone);
 
   let reply;
   if (!message) {
@@ -517,9 +520,8 @@ export async function sendInitialSms(lead, message = null, agentInfo = null) {
   if (!reply) throw new Error('Could not generate an SMS.');
   if (conversation.optedOut || conversation.status === 'opted_out') throw new Error('Lead opted out of SMS.');
 
-  const twilioMessage = await sendSMS(lead.phone, reply);
-  if (!twilioMessage.success) throw new Error('SMS delivery failed.');
-  await saveSmsMessage(conversation.id, 'outbound', reply, twilioMessage.messageId);
+  const delivery = await sendConversationSms(conversation, lead.userId, reply);
+  if (delivery.status !== 201) throw new Error('SMS delivery failed.');
 }
 
 /**
@@ -535,7 +537,7 @@ export async function sendInitialSms(lead, message = null, agentInfo = null) {
  * @param {string|null} subject  - optional manual subject
  * @param {{ name: string, email: string|null, phone: string|null, brokerage: string|null }|null} agentInfo
  */
-export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, message = null, subject = null, agentInfo = null) {
+export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, message = null, subject = null, agentInfo = null, mailbox = null) {
   const conversation = await findOrCreateEmailConversation(
     lead.id,
     agentEmail,
@@ -543,6 +545,7 @@ export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, mess
     null,
     null,
     null,
+    mailbox?.id,
   );
 
   let msg;
@@ -568,6 +571,9 @@ export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, mess
     sub,
     msg,
     conversation.id,
+    null,
+    null,
+    mailbox,
   );
 }
 
@@ -584,14 +590,14 @@ export async function sendInitialEmail(lead, agentEmail, oauthRefreshToken, mess
  * @param {string|null} subject  - optional manual email subject
  * @param {{ name: string, email: string|null, phone: string|null, brokerage: string|null }|null} agentInfo
  */
-export async function sendInitialMessages(leads, agentEmail, oauthRefreshToken, message = null, subject = null, agentInfo = null) {
+export async function sendInitialMessages(leads, agentEmail, oauthRefreshToken, message = null, subject = null, agentInfo = null, mailbox = null) {
   if (process.env.AUTOMATIC_OUTREACH !== 'true') return;
   for (const lead of leads) {
     try {
-      if (lead.phone && smsConfigured && smsOwnerEmail === agentEmail) {
+      if (lead.phone && smsConfigured) {
         await sendInitialSms(lead, message, agentInfo);
       } else if (lead.email) {
-        await sendInitialEmail(lead, agentEmail, oauthRefreshToken, message, subject, agentInfo);
+        await sendInitialEmail(lead, agentEmail, oauthRefreshToken, message, subject, agentInfo, mailbox);
       } else {
         console.warn('[sendInitialMessages] Lead has no contact info — skipping:', lead.id);
       }

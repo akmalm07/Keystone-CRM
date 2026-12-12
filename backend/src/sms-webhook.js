@@ -2,14 +2,13 @@ import twilio from 'twilio';
 import express from 'express';
 import { db } from '../db/index.js';
 import { leads, conversations, leadTasks, users, userOnboarding } from '../db/schema.js';
-import { and, eq, desc, inArray } from 'drizzle-orm';
-import { sendSMS, smsOwnerEmail, telnyx, telnyxNumber } from './phone.js';
+import { eq } from 'drizzle-orm';
+import { smsConfigured, telnyx, telnyxNumber } from './phone.js';
 import { smsNumber } from './validation.js';
-import { isOptOut } from './ai/sms-reply.js';
 import {
   loadSmsHistory,
-  findOrCreateSmsConversation,
-  saveSmsMessage,
+  receiveSms,
+  sendConversationSms,
   generateSmsReply,
 } from './sms-helpers.js';
 import {
@@ -40,7 +39,7 @@ function respondEmpty(res) {
 router.post('/sms', express.urlencoded({ extended: false }), async (req, res) => {
   // Validate that this request is genuinely from Twilio.
   const twilioSignature = req.headers['x-twilio-signature'];
-  if (!twilioAuthToken || !smsOwnerEmail || !inboundNumber || !webhookUrl) return res.sendStatus(503);
+  if (!twilioAuthToken || !smsNumber(inboundNumber) || !webhookUrl) return res.sendStatus(503);
   if (typeof twilioSignature !== 'string' || !req.is('application/x-www-form-urlencoded')) return res.sendStatus(403);
 
   const isValid = twilio.validateRequest(
@@ -65,7 +64,9 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
   }
 
   try {
-    await handleInboundSms(fromNumber, inboundText, inboundMessageSid);
+    const sender = smsNumber(fromNumber);
+    if (!sender) return res.sendStatus(400);
+    await handleInboundSms(smsNumber(inboundNumber), sender, inboundText, inboundMessageSid);
     return respondEmpty(res);
   } catch (error) {
     console.error('SMS webhook processing failed:', error.code ?? error.name);
@@ -74,7 +75,7 @@ router.post('/sms', express.urlencoded({ extended: false }), async (req, res) =>
 });
 
 export async function telnyxSmsWebhook(req, res) {
-  if (!telnyx || !telnyxNumber || !telnyxPublicKey || !smsOwnerEmail) return res.sendStatus(503);
+  if (!smsConfigured || !telnyxPublicKey) return res.sendStatus(503);
   if (!Buffer.isBuffer(req.body) || !/^\d{10}$/.test(req.get('telnyx-timestamp') ?? '')) {
     return res.sendStatus(403);
   }
@@ -99,7 +100,7 @@ export async function telnyxSmsWebhook(req, res) {
   }
 
   try {
-    await handleInboundSms(sender, message.text, message.id);
+    await handleInboundSms(telnyxNumber, sender, message.text, message.id);
     return res.sendStatus(204);
   } catch (error) {
     console.error('SMS webhook processing failed:', error.code ?? error.name);
@@ -107,31 +108,12 @@ export async function telnyxSmsWebhook(req, res) {
   }
 }
 
-async function handleInboundSms(fromNumber, inboundText, messageId) {
-  const leadResults = await db
-    .select()
-    .from(leads)
-    .innerJoin(users, eq(users.id, leads.userId))
-    .where(and(eq(leads.phone, fromNumber), eq(users.email, smsOwnerEmail),
-      eq(users.emailConfirmed, true), inArray(leads.status, ['active', 'ready'])))
-    .orderBy(desc(leads.updatedAt), desc(leads.id))
-    .limit(1);
-
-  const lead = leadResults[0]?.leads;
-
-  // Gate 1: Unknown sender — do not generate an AI reply.
-  if (!lead) {
-    return;
-  }
-
-  // Find or create the SMS conversation record — returns the full conversation record.
-  // The signature is (leadId, leadPhone) — `fromNumber` is the lead's phone here.
-  const conversation = await findOrCreateSmsConversation(lead.id, fromNumber);
-
-  const optOut = isOptOut(inboundText);
-  const saved = await saveSmsMessage(conversation.id, 'inbound', inboundText, messageId, { optOut });
-  if (!saved || optOut) return;
-  if (process.env.AUTOMATIC_OUTREACH !== 'true' || !lead.aiEnabled || conversation.optedOut ||
+async function handleInboundSms(number, fromNumber, inboundText, messageId) {
+  const received = await receiveSms(number, fromNumber, inboundText, messageId);
+  if (!received || received.optedOut || process.env.AUTOMATIC_OUTREACH !== 'true' || number !== telnyxNumber) return;
+  const { conversation } = received;
+  const [lead] = await db.select().from(leads).where(eq(leads.id, conversation.leadId)).limit(1);
+  if (!lead?.aiEnabled || !['active', 'ready'].includes(lead.status) || conversation.optedOut ||
       conversation.status !== 'active' || conversation.doNotContactUntil > new Date()) return;
 
   // Load conversation history, notes, property description, and agent info.
@@ -184,11 +166,8 @@ async function handleInboundSms(fromNumber, inboundText, messageId) {
   }
 
   // Send and record the reply through Telnyx.
-  const outbound = await sendSMS(fromNumber, reply);
-
-  // Save the outbound reply — also updates lastAgentMessageAt.
-  if (outbound.success) await saveSmsMessage(conversation.id, 'outbound', reply, outbound.messageId);
-  else return;
+  const outbound = await sendConversationSms(conversation, lead.userId, reply);
+  if (outbound.status !== 201) return;
 
   // Persist AI conversation state update if provided.
   if (updateConversationState !== null && updateConversationState !== undefined) {

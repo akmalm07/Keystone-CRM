@@ -60,6 +60,12 @@ export async function createGmailAuthClient(refreshToken) {
   return auth;
 }
 
+export async function getGmailMessageId(gmailAuthClient, messageId) {
+  const message = await gmailRequest(gmailAuthClient,
+    'users/me/messages/' + encodeURIComponent(messageId) + '?format=metadata&metadataHeaders=Message-ID');
+  return message.payload?.headers?.find(header => header.name.toLowerCase() === 'message-id')?.value;
+}
+
 export async function listMessages(gmailAuthClient, maxResults = 10) {
   const data = await gmailRequest(
     gmailAuthClient,

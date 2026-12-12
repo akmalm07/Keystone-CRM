@@ -10,8 +10,9 @@ import {
   users,
   userOnboarding,
 } from '../db/schema.js';
-import { eq, and } from 'drizzle-orm';
-import { createGmailAuthClient, sendEmail as gmailSend, sendReply as gmailSendReply } from './gmail.js';
+import { eq, and, isNull, or } from 'drizzle-orm';
+import { createGmailAuthClient, getGmailMessageId, sendEmail as gmailSend, sendReply as gmailSendReply } from './gmail.js';
+import { sendOutlook } from './outlook.js';
 import { generateEmailAiReply } from './ai/email-reply.js';
 import { loadLeadNotes, loadPropertyDescription } from './load-lead-helpers.js';
 import { extractPlainText } from './pubsub-webhook-helpers.js';
@@ -48,6 +49,7 @@ export async function loadEmailHistory(conversationId) {
     subject:           m.subject || null,
     body:              m.body || '',
     externalMessageId: m.externalMessageId || null,
+    providerMessageId: m.providerMessageId || null,
   }));
 }
 
@@ -63,24 +65,20 @@ export async function loadEmailHistory(conversationId) {
  * Returns:
  *   conversation record | null
  */
-export async function findExistingEmailConversation(leadId, inReplyTo, threadId) {
+export async function findExistingEmailConversation(leadId, inReplyTo, threadId, mailboxId) {
+  const scope = and(eq(conversations.leadId, leadId), eq(conversations.type, 'email'),
+    mailboxId ? or(eq(conversations.mailboxId, mailboxId), isNull(conversations.mailboxId)) : undefined);
   // Strategy 1: match by In-Reply-To against a previously sent message's externalMessageId
   if (inReplyTo) {
     const matchByMessageId = await db
-      .select({ conversationId: email.conversationId })
+      .select({ conversation: conversations })
       .from(email)
-      .where(eq(email.externalMessageId, inReplyTo))
+      .innerJoin(conversations, eq(email.conversationId, conversations.id))
+      .where(and(scope, eq(email.externalMessageId, inReplyTo)))
       .limit(1);
 
     if (matchByMessageId.length > 0) {
-      const convId = matchByMessageId[0].conversationId;
-      const conv = await db
-        .select()
-        .from(conversations)
-        .where(eq(conversations.id, convId))
-        .limit(1);
-
-      if (conv.length > 0) return conv[0];
+      return matchByMessageId[0].conversation;
     }
   }
 
@@ -91,7 +89,7 @@ export async function findExistingEmailConversation(leadId, inReplyTo, threadId)
       .from(conversations)
       .where(
         and(
-          eq(conversations.leadId, leadId),
+          scope,
           eq(conversations.externalThreadId, threadId)
         )
       )
@@ -125,8 +123,9 @@ export async function findOrCreateEmailConversation(
   inReplyTo,
   threadId,
   subject,
+  mailboxId,
 ) {
-  const existing = await findExistingEmailConversation(leadId, inReplyTo, threadId);
+  const existing = await findExistingEmailConversation(leadId, inReplyTo, threadId, mailboxId);
   if (existing) return existing;
 
   const inserted = await db
@@ -134,6 +133,7 @@ export async function findOrCreateEmailConversation(
     .values({
       leadId,
       type:             'email',
+      mailboxId,
       initialSender:    { email: fromAddress },
       initialRecipient: toAddresses.map((addr) => ({ email: addr })),
       externalThreadId: threadId || null,
@@ -168,6 +168,7 @@ export async function saveEmailMessage(
   body,
   externalMessageId = null,
   sentAt = null,
+  providerMessageId = null,
 ) {
   await db.insert(email).values({
     conversationId,
@@ -179,6 +180,7 @@ export async function saveEmailMessage(
     body,
     inReplyTo,
     externalMessageId,
+    providerMessageId,
     sentAt: sentAt || new Date(),
   });
 }
@@ -263,6 +265,8 @@ export async function sendAndSaveEmail(
   conversationId,
   inReplyToMessageId = null,
   threadId = null,
+  mailbox = null,
+  providerReplyId = null,
 ) {
   // Guard: never attempt to send a null/empty body. This protects against
   // AI failure paths that return body=null.
@@ -271,28 +275,30 @@ export async function sendAndSaveEmail(
     return;
   }
 
-  const gmailAuthClient = await createGmailAuthClient(oauthRefreshToken);
-
   let sentMessage;
-
-  if (inReplyToMessageId && threadId) {
-    // Send as a proper threaded reply with In-Reply-To + References headers.
-    sentMessage = await gmailSendReply(
-      gmailAuthClient,
-      toAddress,
-      subject,
-      body,
-      inReplyToMessageId,
-      threadId,
-    );
+  if (mailbox?.provider === 'microsoft') {
+    sentMessage = await sendOutlook(mailbox, toAddress, subject, body, providerReplyId);
   } else {
-    // No thread context — send a fresh email.
-    sentMessage = await gmailSend(gmailAuthClient, toAddress, subject, body);
+    const gmailAuthClient = await createGmailAuthClient(oauthRefreshToken);
+    let replyHeader = inReplyToMessageId;
+    if (threadId && !/^<[^<>\r\n]+>$/.test(replyHeader ?? '') && (providerReplyId || replyHeader)) {
+      replyHeader = await getGmailMessageId(gmailAuthClient, providerReplyId || replyHeader);
+    }
+    sentMessage = threadId && replyHeader
+      ? await gmailSendReply(gmailAuthClient, toAddress, subject, body, replyHeader, threadId)
+      : await gmailSend(gmailAuthClient, toAddress, subject, body);
+    if (sentMessage?.id) {
+      try {
+        sentMessage.internetMessageId = await getGmailMessageId(gmailAuthClient, sentMessage.id);
+      } catch {
+        console.warn('Gmail accepted a send before its message metadata was available.');
+      }
+    }
   }
 
   // The Gmail API returns the Gmail message ID (not the RFC 2822 Message-ID).
   // We store this so future In-Reply-To lookups can match it.
-  const gmailMessageId = sentMessage?.id || null;
+  const messageId = sentMessage?.internetMessageId ?? sentMessage?.id ?? null;
 
   const now = new Date();
 
@@ -305,13 +311,15 @@ export async function sendAndSaveEmail(
     inReplyToMessageId,
     subject,
     body,
-    gmailMessageId,
+    messageId,
     now,
+    sentMessage?.id ?? null,
   );
 
   await db
     .update(conversations)
-    .set({ lastAgentMessageAt: now })
+    .set({ lastAgentMessageAt: now, ...(sentMessage?.threadId && { externalThreadId: sentMessage.threadId }),
+      ...(mailbox && { mailboxId: mailbox.id }) })
     .where(eq(conversations.id, conversationId));
 }
 
@@ -340,7 +348,7 @@ export async function sendAndSaveEmail(
  *   agentEmail:        string   — the agent's email address
  *   oauthRefreshToken: string   — the agent's Gmail OAuth refresh token
  */
-export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, oauthRefreshToken) {
+export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, oauthRefreshToken, mailbox = null) {
   for (const rawEmail of rawEmails) {
     try {
       const headers = rawEmail.payload?.headers ?? [];
@@ -384,12 +392,17 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
 
       // Try to find the conversation this email is replying to.
       // Use In-Reply-To first, then fall back to the Gmail thread ID.
-      const conversation = await findExistingEmailConversation(
+      let conversation = await findExistingEmailConversation(
         lead.id,
         inReplyTo,
         gmailThreadId,
+        mailbox?.id,
       );
 
+      if (!conversation && gmailThreadId) {
+        conversation = await findOrCreateEmailConversation(lead.id, fromAddress, [agentEmail],
+          inReplyTo, gmailThreadId, subject, mailbox?.id);
+      }
       if (!conversation) continue;
 
       // Idempotency guard — skip if we already saved this Gmail message
@@ -397,7 +410,8 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
         .select({ id: emailTable.id })
         .from(emailTable)
         .where(and(eq(emailTable.conversationId, conversation.id),
-          eq(emailTable.externalMessageId, messageIdHeader ?? gmailMessageId)))
+          or(messageIdHeader ? eq(emailTable.externalMessageId, messageIdHeader) : undefined,
+            gmailMessageId ? eq(emailTable.providerMessageId, gmailMessageId) : undefined)))
         .limit(1);
 
       if (alreadySaved.length > 0) {
@@ -405,7 +419,7 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
         continue;
       }
 
-      const body = extractPlainText(rawEmail.payload) ?? '';
+      const body = rawEmail.payload?.bodyText ?? extractPlainText(rawEmail.payload) ?? '';
 
       // Save the inbound reply from the lead
       await saveEmailMessage(
@@ -420,6 +434,7 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
         // Store the RFC 2822 Message-ID so we can match future In-Reply-To headers
         messageIdHeader ?? gmailMessageId,
         new Date(),
+        gmailMessageId,
       );
       if (process.env.AUTOMATIC_OUTREACH !== 'true' || !lead.aiEnabled || !['active', 'ready'].includes(lead.status) ||
           conversation.optedOut || conversation.status !== 'active' || conversation.doNotContactUntil > new Date()) continue;
@@ -486,6 +501,8 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
         conversation.id,
         replyToMessageId,
         gmailThreadId,
+        mailbox,
+        gmailMessageId,
       );
 
       // Persist addNote if the AI returned one
@@ -531,6 +548,7 @@ export async function checkForLeadAndReply(rawEmails, agentUserId, agentEmail, o
 
       console.log(`Replied to lead ${lead.id} (${fromAddress}) on conversation ${conversation.id}.`);
     } catch (err) {
+      if (mailbox?.provider === 'microsoft') throw err;
       console.error('Error handling potential lead reply:', err);
     }
   }

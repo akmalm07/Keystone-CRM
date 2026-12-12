@@ -12,6 +12,8 @@ import { pool } from '../db/index.js';
 import { isAllowedLocalHttpOrigin } from './consts.js';
 
 import googleAuthRouter from './google-auth.js';
+import microsoftAuthRouter from './microsoft-auth.js';
+import outlookSyncRouter from './routes/outlook-sync.js';
 
 import pubsubEmailWebhook from './pubsub-email-webhook.js';
 
@@ -72,7 +74,7 @@ app.use(cors({
 app.post('/webhook/telnyx/sms', express.raw({ type: 'application/json' }), telnyxSmsWebhook);
 app.use(express.json());
 
-app.use(['/api', '/auth/google'], (req, res, next) => {
+app.use(['/api', '/auth/google', '/auth/microsoft'], (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const origin = req.get('Origin');
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && origin !== frontendOrigin) {
@@ -96,10 +98,8 @@ function limit(limit, { skipSuccessfulRequests = false } = {}) {
 app.use('/api/auth/login', limit(20, { skipSuccessfulRequests: true }));
 app.use(['/api/auth/signup', '/api/auth/change-password'], limit(30));
 
-// Auth routes — mounted at /auth/google so the frontend link
-// ${BACKEND_URL}auth/google/signup resolves correctly.
 app.use('/auth/google', googleAuthRouter);
-// app.use('/auth/microsoft', microsoftAuthRouter);
+app.use('/auth/microsoft', microsoftAuthRouter);
 
 app.use('/webhook', pubsubEmailWebhook);
 app.use('/webhook', smsWebhookRouter);
@@ -108,6 +108,7 @@ app.use('/webhook', zapierRouter);
 app.use('/schaduler', schaduledGmailWatchRouter);
 app.use('/schaduler', scheduledUnreplyRouter);
 app.use('/schaduler', maintenanceRouter);
+app.use('/schaduler', outlookSyncRouter);
 
 app.use('/api/auth',       authRouter);
 app.use('/api/settings',   settingsRouter);

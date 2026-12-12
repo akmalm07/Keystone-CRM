@@ -169,6 +169,14 @@ export function LoginPage() {
             Continue with Google
           </button>
 
+          <a href={BACKEND_URL + 'auth/microsoft/' + mode}
+            className={publicSecondary + ' mb-4 w-full'}>
+            Continue with Microsoft
+          </a>
+          {search.get('mailbox') === 'failed' && (
+            <p className="mb-4 text-sm text-red-700" role="alert">Sign-in failed. Try again or use email and password.</p>
+          )}
+
           <div className="relative mb-4">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-[#e5e7eb]" />

@@ -8,7 +8,7 @@ import {
 import { eq, desc, and } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { sendInitialEmail, sendInitialSms } from '../pubsub-webhook-helpers.js';
-import { smsConfigured, smsOwnerEmail } from '../phone.js';
+import { smsConfigured } from '../phone.js';
 import { invalidText, recordId, smsNumber } from '../validation.js';
 import { generateSmsAiReply } from '../ai/sms-reply.js';
 import { generateEmailAiReply } from '../ai/email-reply.js';
@@ -332,7 +332,8 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
     const [oauthRow] = await db
       .select()
       .from(oauthAccounts)
-      .where(and(eq(oauthAccounts.userId, req.user.id), eq(oauthAccounts.provider, 'google')))
+      .where(eq(oauthAccounts.userId, req.user.id))
+      .orderBy(desc(oauthAccounts.connectedAt), desc(oauthAccounts.id))
       .limit(1);
 
     const contactMethod = onboarding?.contactMethod ?? 'mix';
@@ -352,13 +353,13 @@ router.post('/:id/send-initial', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Enter a valid message and, for email, a subject.' });
     }
     if (mode === 'ai' && !process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'AI drafting is unavailable.' });
-    if (channel === 'sms' && (!smsConfigured || !agentUser?.emailConfirmed || agentUser.email !== smsOwnerEmail)) {
-      return res.status(503).json({ error: 'SMS requires a configured number and a verified account email.' });
+    if (channel === 'sms' && !smsConfigured) {
+      return res.status(503).json({ error: 'The SMS number is unavailable.' });
     }
-    if (channel === 'email' && !oauthRow?.refreshToken) return res.status(400).json({ error: 'Connect Gmail before sending email.' });
+    if (channel === 'email' && !oauthRow?.refreshToken) return res.status(400).json({ error: 'Connect Gmail or Outlook before sending email.' });
     const agentInfo = { name: agentUser.name, email: agentUser.email, phone: agentUser.phone, brokerage: onboarding?.brokerage };
     try {
-      if (channel === 'email') await sendInitialEmail(lead, agentUser.email, oauthRow.refreshToken, message, subject, agentInfo);
+      if (channel === 'email') await sendInitialEmail(lead, oauthRow.mailboxEmail ?? agentUser.email, oauthRow.refreshToken, message, subject, agentInfo, oauthRow);
       else await sendInitialSms(lead, message, agentInfo);
     } catch (error) {
       console.error('Initial delivery failed:', error.code ?? error.name);

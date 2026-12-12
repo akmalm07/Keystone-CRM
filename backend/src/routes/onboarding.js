@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { db } from '../../db/index.js';
 import { users, userOnboarding, oauthAccounts } from '../../db/schema.js';
-import { eq, and } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { googleAvailable } from '../google-auth.js';
+import { microsoftAvailable } from '../outlook.js';
 import { invalidText } from '../validation.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 
@@ -10,13 +12,16 @@ const router = Router();
 // GET /api/onboarding
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const [oauthRow] = await db
-      .select({ id: oauthAccounts.id })
+    const accounts = await db
+      .select({ provider: oauthAccounts.provider })
       .from(oauthAccounts)
-      .where(and(eq(oauthAccounts.userId, req.user.id), eq(oauthAccounts.provider, 'google')))
-      .limit(1);
+      .where(eq(oauthAccounts.userId, req.user.id));
 
-    return res.json({ gmailConnected: !!oauthRow });
+    return res.json({
+      gmailConnected: accounts.some(account => account.provider === 'google'),
+      outlookConnected: accounts.some(account => account.provider === 'microsoft'),
+      gmailAvailable: googleAvailable, outlookAvailable: microsoftAvailable,
+    });
   } catch (err) {
     console.error('GET /api/onboarding error:', err);
     return res.status(500).json({ error: 'Internal server error' });

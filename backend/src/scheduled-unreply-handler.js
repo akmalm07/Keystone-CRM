@@ -36,7 +36,7 @@ const scheduledUnreplyRouter = Router();
  * has not replied since the last agent message, or has never replied at all.
  *
  * - Generates a context-aware AI follow-up using the full conversation history.
- * - Sends the email via the lead owner's Gmail OAuth account.
+ * - Sends the email via the mailbox associated with the conversation.
  * - Increments unansweredFollowups.
  * - If unansweredFollowups reaches 4, marks the conversation as 'cold' and stops.
  * - Otherwise schedules the next follow-up for 24 hours from now.
@@ -61,14 +61,14 @@ async function processConversation(conversation) {
 
   if (!lead.aiEnabled || !['active', 'ready'].includes(lead.status)) return;
 
-  // Load the agent's Gmail OAuth credentials via the lead's userId.
+  // Older email threads predate mailbox IDs and used Gmail.
   const oauthResults = await db
     .select()
     .from(oauthAccounts)
     .where(
       and(
         eq(oauthAccounts.userId, lead.userId),
-        eq(oauthAccounts.provider, 'google'),
+        conversation.mailboxId ? eq(oauthAccounts.id, conversation.mailboxId) : eq(oauthAccounts.provider, 'google'),
       )
     )
     .limit(1);
@@ -76,7 +76,7 @@ async function processConversation(conversation) {
   const oauthAccount = oauthResults[0] || null;
 
   if (!oauthAccount) {
-    console.warn(`Skipping conversation ${conversation.id} — no Google OAuth account for userId ${lead.userId}.`);
+    console.warn(`Skipping conversation ${conversation.id} — no connected mailbox for userId ${lead.userId}.`);
     return;
   }
 
@@ -87,7 +87,7 @@ async function processConversation(conversation) {
     .where(eq(users.id, lead.userId))
     .limit(1);
 
-  const agentEmail = agentResults[0]?.email || null;
+  const agentEmail = oauthAccount.mailboxEmail ?? agentResults[0]?.email;
 
   if (!agentEmail) {
     console.warn(`Skipping conversation ${conversation.id} — no user record for userId ${lead.userId}.`);
@@ -112,7 +112,7 @@ async function processConversation(conversation) {
     notes,
   );
 
-  // Send the follow-up email via the agent's Gmail account.
+  const last = oauthAccount.provider === 'microsoft' ? history.findLast(entry => entry.direction === 'inbound') : history.at(-1);
   await sendAndSaveEmail(
     oauthAccount.refreshToken,
     agentEmail,
@@ -120,6 +120,10 @@ async function processConversation(conversation) {
     subject,
     body,
     conversation.id,
+    last?.externalMessageId,
+    conversation.externalThreadId,
+    oauthAccount,
+    last?.providerMessageId,
   );
 
   const newUnansweredFollowups = conversation.unansweredFollowups + 1;
@@ -223,6 +227,7 @@ scheduledUnreplyRouter.get('/unreply/daily', requireScheduler, async (_req, res)
         eq(conversations.status, 'active'),
         eq(conversations.optedOut, false),
         eq(conversations.type, 'email'),
+        lt(conversations.unansweredFollowups, 4),
         or(
           isNull(conversations.followupTime),
           lte(conversations.followupTime, now),

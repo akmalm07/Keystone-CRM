@@ -173,7 +173,7 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
       .select()
       .from(oauthAccounts)
       .innerJoin(users, eq(oauthAccounts.userId, users.id))
-      .where(and(eq(users.email, pubSubMsgDecoded.emailAddress.toLowerCase()), eq(oauthAccounts.provider, 'google')))
+      .where(and(eq(oauthAccounts.mailboxEmail, pubSubMsgDecoded.emailAddress.toLowerCase()), eq(oauthAccounts.provider, 'google')))
       .limit(1);
 
     if (!oauthAcc) {
@@ -208,8 +208,9 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
       checkForLeadAndReply(
         rawEmails,
         oauthAcc.users.id,
-        oauthAcc.users.email,
+        oauthAcc.oauth_accounts.mailboxEmail,
         oauthAcc.oauth_accounts.refreshToken,
+        oauthAcc.oauth_accounts,
       ),
     ]);
 
@@ -278,11 +279,12 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
 
         await sendInitialMessages(
           verifiedLeads,
-          oauthAcc.users.email,
+          oauthAcc.oauth_accounts.mailboxEmail,
           oauthAcc.oauth_accounts.refreshToken,
           null,   // message
           null,   // subject
           agentInfo,
+          oauthAcc.oauth_accounts,
         );
 
         console.log('Gmail leads accepted:', verifiedLeads.length);

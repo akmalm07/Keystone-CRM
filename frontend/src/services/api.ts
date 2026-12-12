@@ -36,7 +36,10 @@ export const api = {
     }),
 
   // Outbound messages. For email, `subject` must be provided by the caller.
-  postMessage: (body: { leadId: string; content: string; channel: 'sms' | 'email'; subject?: string }) =>
+  postMessage: (body: { content: string } & (
+    { leadId: string; channel: 'sms' | 'email'; subject?: string } |
+    { conversationId: string; channel: 'sms' | 'email'; subject?: string }
+  )) =>
     request('api/messages', { method: 'POST', body: JSON.stringify(body) }),
 }
 

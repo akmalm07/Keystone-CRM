@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button'
 import type { ContactType, Preferences } from '../context/AuthContext'
 import {
   Chrome,
+  Mail,
   Bell,
   Shield,
   CheckCircle2,
@@ -18,9 +19,11 @@ interface IntegrationCardProps {
   title: string
   description: string
   connected: boolean | null
+  provider: 'google' | 'microsoft'
+  available: boolean
 }
 
-function IntegrationCard({ icon, title, description, connected }: IntegrationCardProps) {
+function IntegrationCard({ icon, title, description, connected, provider, available }: IntegrationCardProps) {
   return (
     <div className="flex items-center gap-4 py-4 border-b border-[#f1f5f9] last:border-0">
       <div className="w-10 h-10 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] flex items-center justify-center flex-shrink-0">
@@ -43,10 +46,10 @@ function IntegrationCard({ icon, title, description, connected }: IntegrationCar
         </div>
         <p className="text-xs text-[#94a3b8]">{description}</p>
       </div>
-      <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-indigo-700"
-        href={BACKEND_URL + 'auth/google/signup'}>
+      {available ? <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-indigo-700"
+        href={BACKEND_URL + 'auth/' + provider + '/connect'}>
         {connected ? 'Reconnect' : 'Connect'}
-      </a>
+      </a> : <span className="text-xs text-slate-500">Unavailable</span>}
     </div>
   )
 }
@@ -56,7 +59,8 @@ const options: ContactType[] = ['off', 'email', 'sms']
 export function SettingsPage() {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
-  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null)
+  const [mailbox, setMailbox] = useState({ gmailConnected: null, outlookConnected: null, gmailAvailable: false, outlookAvailable: false })
+  const mailboxResult = new URLSearchParams(window.location.search).get('mailbox')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [sentEmail, setSentEmail] = useState(false)
@@ -87,7 +91,7 @@ export function SettingsPage() {
     const controller = new AbortController()
     void fetch(BACKEND_URL + 'api/onboarding', { credentials: 'include', signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data) setGoogleConnected(data.gmailConnected) })
+      .then(data => { if (data) setMailbox(data) })
       .catch(() => {})
     return () => controller.abort()
   }, [])
@@ -168,11 +172,27 @@ export function SettingsPage() {
           <CardTitle>Integrations</CardTitle>
         </CardHeader>
         <CardContent className="py-0">
+          {mailboxResult && mailboxResult !== 'connected' && (
+            <p role="status" className="py-3 text-sm text-slate-700">
+              {mailboxResult === 'pending' ? 'Gmail is connected. Inbox import will retry automatically.' :
+                mailboxResult === 'conflict' ? 'This mailbox or provider is already linked.' : 'Mailbox connection was incomplete. You can try again.'}
+            </p>
+          )}
           <IntegrationCard
             icon={<Chrome className="w-5 h-5 text-[#475569]" />}
-            title="Google / Gmail"
-            description="Sync emails and enable Google OAuth login"
-            connected={googleConnected}
+            title="Gmail"
+            description="Import leads and send replies from Gmail"
+            connected={mailbox.gmailConnected}
+            available={mailbox.gmailAvailable}
+            provider="google"
+          />
+          <IntegrationCard
+            icon={<Mail className="w-5 h-5 text-[#475569]" />}
+            title="Outlook"
+            description="Import leads and send replies from Outlook"
+            connected={mailbox.outlookConnected}
+            available={mailbox.outlookAvailable}
+            provider="microsoft"
           />
         </CardContent>
       </Card>

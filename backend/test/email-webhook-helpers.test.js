@@ -57,13 +57,15 @@ mock.module('openai', {
 });
 
 mock.module('../src/phone.js', {
-  namedExports: { sendSMS: async () => ({ success: true, messageId: 'SM_mock' }), smsConfigured: false, smsOwnerEmail: null },
+  namedExports: {
+    smsConfigured: false,
+  },
 });
 
 mock.module('../src/sms-helpers.js', {
   namedExports: {
     findOrCreateSmsConversation: async () => ({ id: 1 }),
-    saveSmsMessage: async () => {},
+    sendConversationSms: async () => ({ status: 201 }),
     generateSmsReply: async () => ({ reply: 'Hello!' }),
   },
 });

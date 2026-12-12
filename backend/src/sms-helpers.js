@@ -3,13 +3,12 @@ import {
   leads,
   conversations,
   sms,
-  leadNotes,
-  leadTasks,
-  properties,
+  unassignedSms,
 } from '../db/schema.js';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, desc, or, sql } from 'drizzle-orm';
 import { generateAiReply } from './ai-helpers.js';
-import { telnyxNumber } from './phone.js';
+import { sendSMS, telnyxNumber } from './phone.js';
+import { isOptOut } from './ai/sms-reply.js';
 
 /*
 |--------------------------------------------------------------------------
@@ -78,33 +77,82 @@ export async function loadSmsHistory(leadId) {
  *   conversation record — either the existing or newly created conversation
  */
 
-export async function findOrCreateSmsConversation(leadId, toNumber) {
-  return db.transaction(async tx => {
-    await tx.select({ id: leads.id }).from(leads).where(eq(leads.id, leadId)).for('update');
-    const [existing] = await tx
-    .select()
-    .from(conversations)
-    .where(
-      and(
-        eq(conversations.leadId, leadId),
-        eq(conversations.type, 'sms')
-      )
-    )
+function smsRoute(number, contact) {
+  return and(eq(conversations.type, 'sms'), eq(conversations.smsTelnyxNumber, number),
+    eq(conversations.smsContactNumber, contact));
+}
+
+function lockSmsRoute(tx, number, contact) {
+  return tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${number + ':' + contact}, 0))`);
+}
+
+async function findSmsConversation(tx, number, contact, userId) {
+  const [conversation] = await tx.select().from(conversations)
+    .where(and(smsRoute(number, contact), userId === undefined ? undefined : eq(conversations.smsUserId, userId)))
     .orderBy(asc(conversations.id)).limit(1);
-    if (existing) return existing;
+  return conversation;
+}
 
-  // Create a new SMS conversation for this lead.
-    const [inserted] = await tx
-    .insert(conversations)
-    .values({
-      leadId,
-      type: 'sms',
-      initialSender: { phone: telnyxNumber },
-      initialRecipient: [{ phone: toNumber }],
-    })
-    .returning();
+async function createSmsConversation(tx, lead, number, contact) {
+  const [conversation] = await tx.insert(conversations).values({
+    leadId: lead.id, type: 'sms', smsUserId: lead.userId, smsTelnyxNumber: number, smsContactNumber: contact,
+    initialSender: { phone: number }, initialRecipient: [{ phone: contact }],
+  }).returning();
+  return conversation;
+}
 
-    return inserted;
+export async function findOrCreateSmsConversation(lead, contact) {
+  return db.transaction(async tx => {
+    await lockSmsRoute(tx, telnyxNumber, contact);
+    return await findSmsConversation(tx, telnyxNumber, contact, lead.userId)
+      ?? await createSmsConversation(tx, lead, telnyxNumber, contact);
+  });
+}
+
+export async function receiveSms(number, contact, body, messageId) {
+  return db.transaction(async tx => {
+    await lockSmsRoute(tx, number, contact);
+    // A retry must stay unassigned even if a contact was created in the meantime.
+    const [unassigned] = await tx.select({ id: unassignedSms.externalMessageId }).from(unassignedSms)
+      .where(eq(unassignedSms.externalMessageId, messageId)).limit(1);
+    if (unassigned) return null;
+    const optedOut = isOptOut(body);
+    let conversation = await findSmsConversation(tx, number, contact);
+    if (!conversation) {
+      const [lead] = await tx.select().from(leads).where(eq(sql`keystone_sms_number(${leads.phone})`, contact))
+        .orderBy(desc(leads.updatedAt), desc(leads.id)).limit(1);
+      if (!lead) {
+        await tx.insert(unassignedSms).values({
+          externalMessageId: messageId, telnyxNumber: number, contactNumber: contact, body, optedOut,
+        }).onConflictDoNothing();
+        return null;
+      }
+      conversation = await createSmsConversation(tx, lead, number, contact);
+    }
+    const saved = await recordSms(tx, conversation.id, 'inbound', body, messageId, optedOut);
+    return saved ? { conversation, optedOut } : null;
+  });
+}
+
+export async function sendConversationSms(conversation, userId, body) {
+  const { smsTelnyxNumber: number, smsContactNumber: contact } = conversation;
+  if (!contact || number !== telnyxNumber || conversation.smsUserId !== userId) return { status: 409 };
+  return db.transaction(async tx => {
+    await lockSmsRoute(tx, number, contact);
+    const [current] = await tx.select({ id: conversations.id }).from(conversations).where(and(
+      eq(conversations.id, conversation.id), eq(conversations.smsUserId, userId), smsRoute(number, contact),
+    )).for('update');
+    if (!current) return { status: 404 };
+    const [stopped] = await tx.select({ id: conversations.id }).from(conversations)
+      .where(and(smsRoute(number, contact), or(eq(conversations.optedOut, true), eq(conversations.status, 'opted_out')))).limit(1);
+    const [unassignedStop] = await tx.select({ id: unassignedSms.externalMessageId }).from(unassignedSms)
+      .where(and(eq(unassignedSms.telnyxNumber, number), eq(unassignedSms.contactNumber, contact),
+        eq(unassignedSms.optedOut, true))).limit(1);
+    if (stopped || unassignedStop) return { status: 409 };
+    const result = await sendSMS(contact, body);
+    if (!result.success) return { status: 502 };
+    const message = await recordSms(tx, current.id, 'outbound', body, result.messageId, false);
+    return { status: 201, message };
   });
 }
 
@@ -120,8 +168,7 @@ export async function findOrCreateSmsConversation(leadId, toNumber) {
  *   body:              string           — the message text
  *   externalMessageId: string | null    — provider message ID if available
  */
-export async function saveSmsMessage(conversationId, direction, body, externalMessageId = null, { optOut = false } = {}) {
-  return db.transaction(async tx => {
+async function recordSms(tx, conversationId, direction, body, externalMessageId, optOut) {
     await tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, conversationId)).for('update');
     if (externalMessageId) {
       const [duplicate] = await tx.select({ id: sms.id }).from(sms).where(and(
@@ -136,7 +183,6 @@ export async function saveSmsMessage(conversationId, direction, body, externalMe
       : { lastAgentMessageAt: now };
     await tx.update(conversations).set(updates).where(eq(conversations.id, conversationId));
     return message;
-  });
 }
 
 /* Generates an AI SMS reply using GPT-4o-mini.

@@ -26,8 +26,6 @@ import { sendEmail, sendSMS } from './phone.js';
 import jwt from 'jsonwebtoken';
 import { cookieJson } from './consts.js';
 import {
-  findOrCreateSmsConversation,
-  saveSmsMessage,
   generateSmsReply,
 } from './sms-helpers.js';
 import {

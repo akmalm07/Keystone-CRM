@@ -3,13 +3,13 @@ import { db } from '../../db/index.js';
 import {
   leads, conversations,
   email as emailTable, sms as smsTable,
-  users, oauthAccounts,
+  oauthAccounts,
 } from '../../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
 import { requireAuth } from '../middleware/requireAuth.js';
-import { sendSMS, smsConfigured, smsOwnerEmail } from '../phone.js';
-import { recordId } from '../validation.js';
-import { findOrCreateSmsConversation, saveSmsMessage } from '../sms-helpers.js';
+import { smsConfigured } from '../phone.js';
+import { recordId, smsNumber } from '../validation.js';
+import { findOrCreateSmsConversation, sendConversationSms } from '../sms-helpers.js';
 import { sendAndSaveEmail } from '../email-helpers.js';
 
 const router = Router();
@@ -33,7 +33,7 @@ router.get('/', requireAuth, async (req, res) => {
       .from(smsTable)
       .innerJoin(conversations, eq(smsTable.conversationId, conversations.id))
       .innerJoin(leads, eq(conversations.leadId, leads.id))
-      .where(eq(leads.userId, req.user.id))
+      .where(and(eq(conversations.type, 'sms'), eq(conversations.smsUserId, req.user.id)))
       .orderBy(desc(smsTable.sentAt))
       .limit(100);
 
@@ -78,11 +78,12 @@ router.get('/', requireAuth, async (req, res) => {
 //   { leadId, content, channel: 'sms' | 'email', subject? (required for email) }
 router.post('/', requireAuth, async (req, res) => {
   try {
-    const { leadId: inputId, content, channel, subject } = req.body ?? {};
-    const leadId = recordId(inputId);
+    const { leadId: inputId, conversationId: threadId, content, channel, subject } = req.body ?? {};
+    let leadId = recordId(inputId);
 
-    if (!leadId || typeof content !== 'string' || !content.trim() || content.length > 20000 || !channel) {
-      return res.status(400).json({ error: 'leadId, content, and channel are required' });
+    if (typeof content !== 'string' || !content.trim() || content.length > 20000 ||
+        (threadId === undefined ? !leadId : !recordId(threadId))) {
+      return res.status(400).json({ error: 'A lead or conversation and valid content are required.' });
     }
     if (channel !== 'sms' && channel !== 'email') {
       return res.status(400).json({ error: 'channel must be "sms" or "email"' });
@@ -91,13 +92,29 @@ router.post('/', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'subject is required when channel is "email"' });
     }
 
-    const [agentUser] = await db.select().from(users).where(eq(users.id, req.user.id)).limit(1);
-    if (!agentUser) return res.status(404).json({ error: 'Agent user not found' });
+    const agentUser = req.user;
+    let emailThread;
+    if (channel === 'sms' && threadId !== undefined) {
+      const [conversation] = await db.select().from(conversations).where(and(
+        eq(conversations.id, Number(threadId)), eq(conversations.type, 'sms'), eq(conversations.smsUserId, agentUser.id),
+      )).limit(1);
+      if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+      return await replyToSms(res, conversation, agentUser.id, content);
+    }
+    if (threadId !== undefined) {
+      [emailThread] = await db.select({ thread: conversations }).from(conversations)
+        .innerJoin(leads, eq(leads.id, conversations.leadId))
+        .where(and(eq(conversations.id, Number(threadId)), eq(conversations.type, 'email'),
+          eq(leads.userId, agentUser.id))).limit(1);
+      if (!emailThread) return res.status(404).json({ error: 'Conversation not found.' });
+      emailThread = emailThread.thread;
+      leadId = emailThread.leadId;
+    }
 
     const [lead] = await db
       .select()
       .from(leads)
-      .where(and(eq(leads.id, leadId), eq(leads.userId, req.user.id)))
+      .where(and(eq(leads.id, leadId), eq(leads.userId, agentUser.id)))
       .limit(1);
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
 
@@ -105,43 +122,43 @@ router.post('/', requireAuth, async (req, res) => {
       return res.status(409).json({ error: 'Activate the lead before sending a message.' });
     }
     if (channel === 'sms') {
-      if (!lead.phone || content.length > 1600) return res.status(400).json({ error: 'SMS requires a phone number and up to 1,600 characters.' });
-      if (!smsConfigured || !agentUser.emailConfirmed || agentUser.email !== smsOwnerEmail) {
-        return res.status(503).json({ error: 'SMS requires a configured number and a verified account email.' });
-      }
-      const conv = await findOrCreateSmsConversation(leadId, lead.phone);
-      if (conv.optedOut || conv.status === 'opted_out') return res.status(409).json({ error: 'This lead has opted out of SMS.' });
-      const result = await sendSMS(lead.phone, content);
-      if (!result.success) return res.status(502).json({ error: 'SMS delivery failed.' });
-      const message = await saveSmsMessage(conv.id, 'outbound', content, result.messageId);
-      return res.status(201).json({ ...message, channel, leadId });
+      const phone = smsNumber(lead.phone);
+      if (!phone || content.length > 1600) return res.status(400).json({ error: 'SMS requires a phone number and up to 1,600 characters.' });
+      if (!smsConfigured) return res.status(503).json({ error: 'The SMS number is unavailable.' });
+      const conversation = await findOrCreateSmsConversation(lead, phone);
+      return await replyToSms(res, conversation, agentUser.id, content);
     }
 
     if (!lead.email) return res.status(400).json({ error: 'Lead has no email address.' });
     const [oauthAccount] = await db.select().from(oauthAccounts)
-      .where(and(eq(oauthAccounts.userId, req.user.id), eq(oauthAccounts.provider, 'google'))).limit(1);
-    if (!oauthAccount) return res.status(400).json({ error: 'Connect Gmail before sending email.' });
-    let [conv] = await db
-      .select()
-      .from(conversations)
-      .where(and(eq(conversations.leadId, leadId), eq(conversations.type, channel)))
-      .orderBy(desc(conversations.lastLeadMessageAt), desc(conversations.id))
-      .limit(1);
+      .where(and(eq(oauthAccounts.userId, req.user.id), emailThread?.mailboxId
+        ? eq(oauthAccounts.id, emailThread.mailboxId)
+        : emailThread ? eq(oauthAccounts.provider, 'google') : undefined))
+      .orderBy(desc(oauthAccounts.connectedAt), desc(oauthAccounts.id)).limit(1);
+    if (!oauthAccount) return res.status(400).json({ error: 'Connect the email inbox before sending.' });
+    const mailboxEmail = oauthAccount.mailboxEmail ?? agentUser.email;
+    let conv = emailThread;
+    if (!conv) {
+      [conv] = await db.select().from(conversations)
+        .where(and(eq(conversations.leadId, leadId), eq(conversations.type, 'email'), eq(conversations.mailboxId, oauthAccount.id)))
+        .orderBy(desc(conversations.lastLeadMessageAt), desc(conversations.id)).limit(1);
+    }
 
     if (!conv) {
       [conv] = await db.insert(conversations).values({
-        leadId, type: 'email', initialSender: { email: agentUser.email },
+        leadId, type: 'email', mailboxId: oauthAccount.id, initialSender: { email: mailboxEmail },
         initialRecipient: [{ email: lead.email }],
       }).returning();
     }
     if (conv.optedOut || conv.status === 'opted_out') return res.status(409).json({ error: 'This lead has opted out of email.' });
 
     const [lastEmail] = await db.select().from(emailTable)
-      .where(eq(emailTable.conversationId, conv.id))
+      .where(and(eq(emailTable.conversationId, conv.id),
+        oauthAccount.provider === 'microsoft' ? eq(emailTable.direction, 'inbound') : undefined))
       .orderBy(desc(emailTable.sentAt), desc(emailTable.id)).limit(1);
     await sendAndSaveEmail(
-      oauthAccount.refreshToken, agentUser.email, lead.email, subject, content, conv.id,
-      lastEmail?.externalMessageId ?? null, conv.externalThreadId ?? null,
+      oauthAccount.refreshToken, mailboxEmail, lead.email, subject, content, conv.id,
+      lastEmail?.externalMessageId ?? null, conv.externalThreadId ?? null, oauthAccount, lastEmail?.providerMessageId,
     );
     return res.status(201).json({ body: content, subject, channel, leadId });
   } catch (err) {
@@ -149,6 +166,16 @@ router.post('/', requireAuth, async (req, res) => {
     return res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+async function replyToSms(res, conversation, userId, content) {
+  if (content.length > 1600) return res.status(400).json({ error: 'SMS is limited to 1,600 characters.' });
+  if (!smsConfigured) return res.status(503).json({ error: 'The SMS number is unavailable.' });
+  const { status, message } = await sendConversationSms(conversation, userId, content);
+  if (status === 404) return res.status(404).json({ error: 'Conversation not found.' });
+  if (status === 409) return res.status(409).json({ error: 'The contact opted out or this thread uses a different SMS number.' });
+  if (status === 502) return res.status(502).json({ error: 'SMS delivery failed.' });
+  return res.status(201).json({ ...message, channel: 'sms', leadId: conversation.leadId });
+}
 
 // POST /api/messages/convert
 //

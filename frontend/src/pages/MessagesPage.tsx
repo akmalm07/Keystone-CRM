@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react'
-import type { Message } from '../services/api'
+import { api, type Message } from '../services/api'
 import { Card } from '../components/ui/Card'
 import { Input } from '../components/ui/Input'
 import { Textarea } from '../components/ui/Input'
@@ -88,6 +88,7 @@ export function MessagesPage() {
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null)
   const [replyText, setReplyText]           = useState('')
   const [sending, setSending]               = useState(false)
+  const [sendError, setSendError]           = useState<string | null>(null)
 
   const search = useDebounce(searchRaw, 200)
 
@@ -116,19 +117,27 @@ export function MessagesPage() {
   const handleSelectConv = useCallback((id: string) => {
     setSelectedConvId(id)
     setReplyText('')
+    setSendError(null)
   }, [])
 
   const handleSend = useCallback(async () => {
-    if (!replyText.trim() || !selectedConv) return
+    if (!replyText.trim() || !selectedConv || sending) return
     setSending(true)
+    setSendError(null)
     try {
-      // Placeholder — backend integration to be added later
-      await new Promise((r) => setTimeout(r, 500))
+      const subject = selectedConv.lastMessage.subject?.trim() || 'Follow-up'
+      await api.postMessage({
+        conversationId: selectedConv.id, content: replyText.trim(), channel: selectedConv.channel,
+        ...(selectedConv.channel === 'email' && { subject: /^Re:/i.test(subject) ? subject : 'Re: ' + subject }),
+      })
       setReplyText('')
+      await reload()
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : 'Could not send the reply.')
     } finally {
       setSending(false)
     }
-  }, [replyText, selectedConv])
+  }, [replyText, selectedConv, sending, reload])
 
   if (messagesError && messages.length === 0) {
     return <ErrorState message={messagesError} onRetry={reload} />
@@ -295,14 +304,20 @@ export function MessagesPage() {
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     rows={2}
+                    maxLength={selectedConv.channel === 'sms' ? 1600 : 20000}
+                    disabled={sending}
                     className="flex-1"
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSend()
+                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault()
+                        void handleSend()
+                      }
                     }}
                   />
                   <Button
                     size="sm"
                     loading={sending}
+                    disabled={!replyText.trim()}
                     onClick={handleSend}
                     icon={<Send className="w-3.5 h-3.5" />}
                     className="self-end"
@@ -310,7 +325,8 @@ export function MessagesPage() {
                     Send
                   </Button>
                 </div>
-                <p className="text-[10px] text-[#94a3b8] mt-1.5">⌘ + Enter to send</p>
+                {sendError && <p role="alert" className="mt-2 text-sm text-red-700">{sendError}</p>}
+                <p className="text-[10px] text-[#94a3b8] mt-1.5">Ctrl or ⌘ + Enter to send</p>
               </div>
             </>
           )}

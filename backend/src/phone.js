@@ -7,9 +7,8 @@ const telnyxApiKey = process.env.TELNYX_API_KEY?.trim();
 const telnyxFromEmail = process.env.TELNYX_FROM_EMAIL?.trim();
 export const telnyx = telnyxApiKey ? new Telnyx({ apiKey: telnyxApiKey }) : null;
 export const passwordEmailConfigured = Boolean(telnyxApiKey && telnyxFromEmail);
-export const smsOwnerEmail = process.env.SMS_OWNER_EMAIL?.trim().toLowerCase();
 export const telnyxNumber = smsNumber(process.env.TELNYX_PHONE_NUMBER);
-export const smsConfigured = Boolean(telnyx && telnyxNumber && smsOwnerEmail);
+export const smsConfigured = Boolean(telnyx && telnyxNumber);
 
 export async function sendSMS(to, body) {
   try {

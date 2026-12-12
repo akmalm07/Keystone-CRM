@@ -144,16 +144,15 @@ function ProgressBar({ step, total }: { step: number; total: number }) {
 */
 
 export function OnboardingPage() {
-  const { refreshUser, user } = useAuth()
+  const { refreshUser } = useAuth()
 
   const [step, setStep] = useState(0)
   const [data, setData] = useState<OnboardingData>(INITIAL)
-  const [gmailConnected, setGmailConnected] = useState(false)
+  const [mailbox, setMailbox] = useState({ gmailConnected: false, outlookConnected: false, gmailAvailable: false, outlookAvailable: false })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Determine if the user signed up manually (needs Gmail connect prompt)
-  const userIsManual = user?.source === 'manual'
 
   // ── Load Gmail-connected state on mount ──────────────────────────────────
   // We no longer save partial onboarding answers, so there's nothing to
@@ -168,7 +167,7 @@ export function OnboardingPage() {
         if (!res.ok) return
 
         const json = await res.json()
-        setGmailConnected(json.gmailConnected ?? false)
+        setMailbox(json)
       } catch {
         // silently ignore — the user can still complete onboarding
       }
@@ -246,54 +245,45 @@ export function OnboardingPage() {
   }
 
   // ── Step 0: Gmail Connect ─────────────────────────────────────────────────
-  function renderGmailStep() {
-    if (!userIsManual || gmailConnected) {
-      return (
-        <div className="text-center">
-          <StepHeader
-            icon={<Mail size={28} />}
-            title="Welcome aboard!"
-            subtitle="Your Gmail account is already connected. Let's set up your profile."
-          />
-          <div className="mb-6 flex items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-            <CheckCircle2 size={18} />
-            Gmail connected
-          </div>
-        </div>
-      )
-    }
-
+  function renderMailboxStep() {
+    const mailboxResult = new URLSearchParams(window.location.search).get('mailbox')
     return (
       <div className="text-center">
         <StepHeader
           icon={<Mail size={28} />}
-          title="Connect your Gmail"
-          subtitle="Connect your Gmail inbox to import leads and follow their conversations."
+          title="Which email provider do you use?"
+          subtitle="Sign in to your mailbox to grant Keystone permission to import lead emails and send replies."
         />
-        <p className="mb-6 text-sm text-gray-500">
-          Connected inboxes can import lead emails. AI drafting uses message and listing context.
-        </p>
-        {gmailConnected ? (
-          <div className="mb-6 flex items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-            <CheckCircle2 size={18} />
-            Gmail connected
-          </div>
-        ) : (
-          <a
-            href={`${BACKEND_URL}auth/google/signup`}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow hover:bg-indigo-700 transition-colors"
-          >
-            <Mail size={18} />
-            Connect Gmail
-          </a>
+        {['failed', 'permissions', 'unavailable', 'conflict', 'cancelled'].includes(mailboxResult ?? '') && (
+          <p role="alert" className="mb-4 text-sm text-red-700">
+            {mailboxResult === 'conflict' ? 'This mailbox is already linked or an inbox from this provider is already connected.' :
+              'Mailbox connection was incomplete. Try again or continue without connecting.'}
+          </p>
         )}
-        <p className="mt-4 text-xs text-gray-400">
-          You can skip this step and connect later in Settings.
-        </p>
+        {mailboxResult === 'pending' && (
+          <p role="status" className="mb-4 text-sm text-gray-600">Gmail is connected. Inbox import will retry automatically.</p>
+        )}
+        <div className="flex flex-wrap justify-center gap-3">
+          {[
+            { label: 'Gmail', provider: 'google', connected: mailbox.gmailConnected, available: mailbox.gmailAvailable },
+            { label: 'Outlook', provider: 'microsoft', connected: mailbox.outlookConnected, available: mailbox.outlookAvailable },
+          ].map(({ label, provider, connected, available }) => connected ? (
+            <span key={provider} className="inline-flex items-center gap-2 rounded-xl border border-green-200 px-4 py-3 text-sm text-green-700">
+              <CheckCircle2 size={18} /> {label} connected
+            </span>
+          ) : available ? (
+            <a key={provider} href={BACKEND_URL + 'auth/' + provider + '/connect'}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">
+              <Mail size={18} /> Connect {label}
+            </a>
+          ) : (
+            <span key={provider} className="rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-500">{label} unavailable</span>
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-gray-500">You can also connect a mailbox later in Settings.</p>
       </div>
     )
   }
-
   // ── Step 1: Profile ───────────────────────────────────────────────────────
   function renderProfileStep() {
     return (
@@ -595,7 +585,7 @@ export function OnboardingPage() {
         <div className="rounded-2xl bg-white p-8 shadow-xl ring-1 ring-gray-100">
           <ProgressBar step={step} total={TOTAL_STEPS} />
 
-          {step === 0 && renderGmailStep()}
+          {step === 0 && renderMailboxStep()}
           {step === 1 && renderProfileStep()}
           {step === 2 && renderLeadSourcesStep()}
           {step === 3 && renderContactMethodStep()}
@@ -623,16 +613,6 @@ export function OnboardingPage() {
             )}
 
             <div className="flex items-center gap-3">
-              {step === 0 && userIsManual && !gmailConnected && (
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="text-sm text-gray-400 hover:text-gray-600"
-                >
-                  Skip for now
-                </button>
-              )}
-
               <Button
                 onClick={handleNext}
                 loading={saving}
@@ -643,7 +623,8 @@ export function OnboardingPage() {
                     : <ChevronRight size={16} />
                 }
               >
-                {saving ? 'Saving…' : isLastStep ? 'Finish setup' : 'Continue'}
+                {saving ? 'Saving…' : isLastStep ? 'Finish setup' :
+                  step === 0 && !mailbox.gmailConnected && !mailbox.outlookConnected ? 'Continue without email' : 'Continue'}
               </Button>
             </div>
           </div>

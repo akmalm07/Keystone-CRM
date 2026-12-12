@@ -138,6 +138,9 @@ export const oauthAccounts = pgTable('oauth_accounts', {
   refreshToken: text('refresh_token')
     .notNull(),
 
+  mailboxEmail: text('mailbox_email'),
+  connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
+
   // Gmail-specific — null for Microsoft accounts.
   gmailWatchExpiration: timestamp('gmail_watch_expiration', {
     withTimezone: true,
@@ -155,6 +158,13 @@ export const oauthAccounts = pgTable('oauth_accounts', {
     .defaultNow()
     .notNull(),
 });
+
+export const oauthIdentities = pgTable('oauth_identities', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: providerEnum('provider').notNull(),
+  providerUserId: text('provider_user_id').notNull(),
+}, table => [uniqueIndex('oauth_identities_provider_provider_user_id_key').on(table.provider, table.providerUserId)]);
 
 /*
 |--------------------------------------------------------------------------
@@ -334,6 +344,11 @@ export const leads = pgTable('leads', {
 
 export const conversations = pgTable('conversations', {
   id: serial('id').primaryKey(),
+  mailboxId: integer('mailbox_id').references(() => oauthAccounts.id, { onDelete: 'set null' }),
+
+  smsUserId: integer('sms_user_id').references(() => users.id, { onDelete: 'cascade' }),
+  smsTelnyxNumber: text('sms_telnyx_number'),
+  smsContactNumber: text('sms_contact_number'),
 
   leadId: integer('lead_id')
     .references(() => leads.id, {
@@ -420,6 +435,7 @@ export const conversations = pgTable('conversations', {
 
 export const email = pgTable('email', {
   id: serial('id').primaryKey(),
+  providerMessageId: text('provider_message_id'),
 
   conversationId: integer('conversation_id')
     .references(() => conversations.id, {
@@ -512,6 +528,15 @@ export const sms = pgTable('sms', {
   })
     .defaultNow()
     .notNull(),
+});
+
+export const unassignedSms = pgTable('unassigned_sms', {
+  externalMessageId: text('external_message_id').primaryKey(),
+  telnyxNumber: text('telnyx_number').notNull(),
+  contactNumber: text('contact_number').notNull(),
+  body: text('body').notNull(),
+  optedOut: boolean('opted_out').notNull().default(false),
+  receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 /*
