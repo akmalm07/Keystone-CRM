@@ -1,4 +1,0 @@
-{$APP_ORIGIN} {
-	encode zstd gzip
-	reverse_proxy app:8080
-}

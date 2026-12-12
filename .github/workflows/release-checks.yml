@@ -2,8 +2,9 @@ name: Release checks
 
 on:
   push:
-    branches: [main]
+    branches: [deply/gcloud]
   pull_request:
+    branches: [deply/gcloud]
 
 permissions:
   contents: read
@@ -43,14 +44,17 @@ jobs:
       - run: npm run test:integration --prefix backend
       - run: npm audit --prefix backend --audit-level=moderate
       - run: npm audit --prefix frontend --audit-level=moderate
-      - name: Verify Docker Compose and Caddy
+      - name: Verify the Cloud Run image
         env:
-          POSTGRES_PASSWORD: compose_fixture_password
-          JWT_SECRET: compose_fixture_jwt_12345678901234567890
-          PASSWORD_RESET_SECRET: compose_fixture_reset_12345678901234567890
+          PORT: 8080
+          FRONTEND_URL: https://keystone.example.test
+          APP_BASE_URL: https://keystone.example.test
+          JWT_SECRET: cloud_fixture_jwt_12345678901234567890
+          PASSWORD_RESET_SECRET: cloud_fixture_reset_12345678901234567890
         run: |
-          docker compose up --build --wait --wait-timeout 90
-          curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:5000/readyz
-          curl --fail --silent --show-error -H 'Origin: http://127.0.0.1:5000' -H 'Content-Type: application/json' \
-            --data '{"name":"Compose Fixture","email":"compose@example.test","password":"compose-fixture-password"}' \
-            http://127.0.0.1:5000/api/auth/signup | jq -e '.user.email == "compose@example.test"'
+          docker build -t keystone-cloud-run .
+          docker run --rm --network host -e DATABASE_URL="$KEYSTONE_TEST_DATABASE_URL" keystone-cloud-run node backend/db/migrate.js
+          docker run --rm -d --network host --name keystone-cloud-run-check -e PORT -e FRONTEND_URL -e APP_BASE_URL -e JWT_SECRET -e PASSWORD_RESET_SECRET -e DATABASE_URL="$KEYSTONE_TEST_DATABASE_URL" keystone-cloud-run
+          trap 'docker stop keystone-cloud-run-check' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/readyz
+          curl --fail --silent --show-error http://127.0.0.1:8080/login | grep -F '<title>Keystone CRM</title>'
