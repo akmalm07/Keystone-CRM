@@ -4,6 +4,8 @@ Core CRM workflows are covered by the release checks below. Live integrations re
 
 Keystone CRM is a focused workspace for real-estate agents to manage incoming leads, keep property context close to the conversation, and prepare AI-assisted replies without giving up final approval.
 
+Deploy to your own server from `main` using Docker Compose and Caddy. For Google Cloud Run, use the [`deply/gcloud` branch](https://github.com/akmalm07/Keystone-CRM/tree/deply/gcloud).
+
 ## Demo
 
 https://github.com/user-attachments/assets/d02d1025-e29e-42c6-8e99-9ca9748a90f0
@@ -130,6 +132,7 @@ backend/    Express API, integrations, AI helpers, and database routes
 Use Docker Compose 2.24 or newer. Copy `.env.compose.example` to `.env` in the repository root and set `POSTGRES_PASSWORD`, `JWT_SECRET`, and `PASSWORD_RESET_SECRET`. Use a different 64-character hex value for each, for example from `openssl rand -hex 32`. Set the database password before first startup. Changing the value in `.env` later requires updating the password in PostgreSQL too.
 
 ```sh
+git switch main
 docker compose up -d --build --wait
 ```
 
@@ -149,38 +152,7 @@ docker compose -f compose.yaml -f compose.https.yaml up -d --build --wait
 
 Allow inbound TCP 80 for Caddy’s certificate challenge and port 5000 for the app. Visit your domain on HTTPS port 5000. Configure any live provider variables in the same root `.env` and use the public origin including `:5000` in callback URLs. Back up the database volume before upgrades. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 
-## Deploy to Google Cloud Run
-
-The root Dockerfile builds a single image containing the React app and Express API. Cloud Run supplies `PORT`. Use `/readyz` as the startup probe. It checks database connectivity and migration history. Use `/healthz` for process liveness. [Cloud Run health checks](https://docs.cloud.google.com/run/docs/configuring/healthchecks)
-
-### Prerequisites
-
-- A Google Cloud project with billing, Cloud Build, Artifact Registry, Cloud Run and Secret Manager enabled, plus a Docker-format Artifact Registry repository.
-- A PostgreSQL database reachable over TLS from Cloud Run. For Neon, use a direct connection for migrations and a pooled connection for the service. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
-- A database backup and a verified migration on a staging copy. Set `DATABASE_URL` to the migration connection and run `npm run db:migrate --prefix backend` before deploying. The migrator checks the application tables and columns, serializes concurrent runs, and rolls back on error.
-- Secret Manager secrets named `keystone-database-url`, `keystone-jwt-secret`, and `keystone-password-reset-secret`. Use independent signing secrets of at least 32 characters. Grant the service identity access to those secrets and use a database role limited to runtime operations for the service.
-- An exact HTTPS origin for the frontend and API. Configure `TRUST_PROXY_HOPS` after verifying the proxy chain. The app rate limit is per instance. Use an edge rate limit when running multiple public instances.
-
-### Build and deploy
-
-Run from the repository root in PowerShell. Deploy to a staging service first with its own database and provider accounts. Use the existing public origin for an existing service. An eligible new service can use a deterministic URL. [Cloud Run service URLs](https://docs.cloud.google.com/run/docs/triggering/https-request)
-
-```powershell
-$ProjectId = 'YOUR_PROJECT_ID'
-$Region = 'us-central1'
-$Repository = 'YOUR_DOCKER_REPOSITORY'
-$Service = 'keystone-crm'
-$Url = 'https://YOUR-EXACT-SERVICE-ORIGIN'
-$Tag = git rev-parse --short HEAD
-$Image = "${Region}-docker.pkg.dev/${ProjectId}/${Repository}/${Service}:$Tag"
-
-gcloud builds submit --project $ProjectId --tag $Image .
-gcloud run deploy $Service --project $ProjectId --region $Region --image $Image --allow-unauthenticated --update-env-vars "FRONTEND_URL=$Url,APP_BASE_URL=$Url,BASE_URL=$Url,AUTOMATIC_OUTREACH=false" --update-secrets 'DATABASE_URL=keystone-database-url:latest,JWT_SECRET=keystone-jwt-secret:latest,PASSWORD_RESET_SECRET=keystone-password-reset-secret:latest' --startup-probe 'httpGet.path=/readyz,httpGet.port=8080,timeoutSeconds=8,periodSeconds=10,failureThreshold=6'
-```
-
-Check `/readyz`, then test signup, login, onboarding, a nested route refresh, and lead and property edits on staging. Verify a complete inbound and outbound workflow for each integration you plan to enable. Keep the previous revision available for rollback.
-
-### Optional integrations
+## Optional integrations
 
 For Zapier, set `ZAPIER_LEAD_OWNER_EMAIL` to the verified Keystone account that will own imports. Store a separate random key of at least 32 characters for each source in `ZAPIER_ZILLOW_WEBHOOK_KEY` and `ZAPIER_STREETEASY_WEBHOOK_KEY`. These keys authenticate the POST into Keystone. Connect the source account in Zapier.
 
@@ -189,12 +161,12 @@ For Zapier, set `ZAPIER_LEAD_OWNER_EMAIL` to the verified Keystone account that 
 3. Map `deliveryId` to a stable source event or message ID as a string. Map `email` or an E.164 `phone` such as `+12125550123`. Optional fields are `name`, `address` (street line), and `message`.
 4. Test the Zap with a test lead. Keystone returns 201 for a new import or 200 for a repeated delivery ID. The lead is marked unverified with AI sending disabled. A matching street address attaches the lead to an existing property in the same account.
 
-The service can start without provider credentials, but the associated features will not work until configured. Add credentials with Secret Manager and non-secret values as Cloud Run environment variables; do not commit them. Use `--update-secrets` and `--update-env-vars` to avoid replacing the existing configuration.
+To enable an integration, add its provider settings to the root `.env` and run `docker compose up -d --wait`. Keep provider credentials in that local file.
 
 - AI drafts and the interactive demo: `OPENAI_API_KEY`. The public demo sends the sample buyer message and fictional listing notes to OpenAI. It uses a per-instance request cap and never delivers a real email or books a real appointment.
 - Google sign-in/Gmail: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SCOPES`, `GOOGLE_REDIRECT_URI` (the service URL followed by `/auth/google/callback`), and, for Gmail watch, `GMAIL_TOPIC`. Configure the matching OAuth consent screen and redirect URI in Google Cloud. Gmail push additionally uses `PUB_SUB_AUDIENCE` and `GOOGLE_PUB_SUB_AUTH_SERVICE_ACCOUNT`; scheduler endpoints use `SCHEDULER_URL` and `SCHEDULER_AUTH_SERVICE_ACCOUNT`. Configure the corresponding authenticated Pub/Sub and scheduler resources before enabling them.
 - SMS: assign the deployment’s number to one verified account with `SMS_OWNER_EMAIL`. Configure outbound Telnyx with `TELNYX_API_KEY` and `TELNYX_PHONE_NUMBER`. Inbound Twilio at `/webhook/sms` requires `TWILIO_INBOUND_NUMBER`, `TWILIO_AUTH_TOKEN`, and `BASE_URL`. Test both providers and confirm replies reach the correct account.
-- Password reset email uses `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, and `TWILIO_FROM_EMAIL`. Verify delivery to a staging inbox. [Twilio Email API](https://www.twilio.com/docs/email/api/mail-send)
+- Password reset and password-change emails use `TELNYX_API_KEY` and `TELNYX_FROM_EMAIL`. Use an address on a sending domain verified in Telnyx and verify delivery to a staging inbox. [Telnyx Email setup](https://support.telnyx.com/en/articles/15853622-getting-started-with-telnyx-email)
 - Use `SCHEDULER_URL` and `SCHEDULER_AUTH_SERVICE_ACCOUNT` for Scheduler OIDC. Schedule `POST /schaduler/purge/daily` to finish scheduled deletions and `GET /schaduler/gmail-watch-reset/daily` if using Gmail ingestion. Property deletion preserves linked leads.
 - Outlook is disabled. Automatic outreach is off by default. Enable `AUTOMATIC_OUTREACH=true` only after testing inbox routing, opt-outs, delivery, and scheduler behavior on staging.
 
