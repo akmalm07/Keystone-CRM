@@ -13,10 +13,10 @@ export function SortableHeader({ label, sortKey, sort, onSort }: {
   return (
     <button
       onClick={() => onSort(sortKey)}
-      className="flex items-center gap-1 text-xs font-semibold text-[#94a3b8] uppercase tracking-wide hover:text-[#4f46e5] transition-colors group"
+      className="flex items-center gap-1 text-xs font-semibold text-[#94a3b8] uppercase tracking-wide hover:text-brand-dark transition-colors group"
     >
       {label}
-      <span className={`text-xs ${sort.key === sortKey ? 'text-[#4f46e5]' : 'text-[#cbd5e1] group-hover:text-[#4f46e5]'}`}>
+      <span className={`text-xs ${sort.key === sortKey ? 'text-brand-dark' : 'text-[#cbd5e1] group-hover:text-brand-dark'}`}>
         {getSortIndicator(sort, sortKey)}
       </span>
     </button>
@@ -39,11 +39,11 @@ export function HighlightedText({ text, query }: { text: string; query: string }
 export function SectionHeader({ number, title, subtitle }: { number: number; title: string; subtitle?: string }) {
   return (
     <div className="flex items-start gap-3 mb-4">
-      <div className="w-6 h-6 rounded-full bg-[#4f46e5] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+      <div className="w-6 h-6 rounded-full bg-ink text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
         {number}
       </div>
       <div>
-        <h4 className="text-sm font-semibold text-[#0f172a]">{title}</h4>
+        <h4 className="text-sm font-semibold text-ink">{title}</h4>
         {subtitle && <p className="text-xs text-[#94a3b8] mt-0.5">{subtitle}</p>}
       </div>
     </div>

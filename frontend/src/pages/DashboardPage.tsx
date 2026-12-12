@@ -50,24 +50,24 @@ import { useDashboardCache } from '../context/DashboardCacheContext'
 function ActivityIcon({ type }: { type: ActivityType }) {
   const config: Record<ActivityType, { icon: React.ReactNode; bg: string }> = {
     lead_created: {
-      icon: <UserPlus className="w-3.5 h-3.5 text-blue-600" />,
-      bg: 'bg-blue-50',
+      icon: <UserPlus className="w-3.5 h-3.5 text-navy" />,
+      bg: 'bg-navy-50',
     },
     message_received: {
-      icon: <Inbox className="w-3.5 h-3.5 text-emerald-600" />,
-      bg: 'bg-emerald-50',
+      icon: <Inbox className="w-3.5 h-3.5 text-brand" />,
+      bg: 'bg-brand-50',
     },
     message_sent: {
-      icon: <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />,
-      bg: 'bg-indigo-50',
+      icon: <MessageSquare className="w-3.5 h-3.5 text-ink" />,
+      bg: 'bg-slate-100',
     },
     ai_disabled: {
-      icon: <CheckCircle2 className="w-3.5 h-3.5 text-orange-500" />,
-      bg: 'bg-orange-50',
+      icon: <CheckCircle2 className="w-3.5 h-3.5 text-brand-dark" />,
+      bg: 'bg-brand-100',
     },
     note_added: {
-      icon: <StickyNote className="w-3.5 h-3.5 text-amber-600" />,
-      bg: 'bg-amber-50',
+      icon: <StickyNote className="w-3.5 h-3.5 text-slate-600" />,
+      bg: 'bg-slate-100',
     },
   }
 
@@ -134,7 +134,7 @@ function TimeWindowDropdown({
               }}
               className={`w-full text-left px-3 py-2 text-sm transition-colors ${
                 value === opt.value
-                  ? 'bg-[#eef2ff] text-[#4f46e5] font-medium'
+                  ? 'bg-brand-50 text-brand-dark font-medium'
                   : 'text-[#475569] hover:bg-[#f8fafc]'
               }`}
             >
@@ -197,7 +197,7 @@ export function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-[#0f172a]">Overview</h2>
+            <h2 className="text-lg font-semibold text-ink">Overview</h2>
           </div>
           <p className="text-sm text-[#94a3b8] mt-0.5">
             {new Intl.DateTimeFormat('en-US', {
@@ -212,7 +212,7 @@ export function DashboardPage() {
           <TimeWindowDropdown value={selectedWindow} onChange={setWindow} />
           <button
             onClick={() => navigate('/leads')}
-            className="flex items-center gap-1.5 text-sm font-medium text-[#4f46e5] hover:text-[#4338ca] transition-colors"
+            className="flex items-center gap-1.5 text-sm font-medium text-brand-dark hover:text-ink transition-colors"
           >
             View all leads
             <ArrowUpRight className="w-4 h-4" />
@@ -249,12 +249,12 @@ export function DashboardPage() {
                 <Card key={label}>
                   <CardContent className="p-5">
                     <div className="flex items-start justify-between mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-[#eef2ff] flex items-center justify-center">
-                        <Icon className="w-4 h-4 text-[#4f46e5]" />
+                      <div className="w-8 h-8 rounded-lg bg-brand-50 flex items-center justify-center">
+                        <Icon className="w-4 h-4 text-brand-dark" />
                       </div>
                     </div>
-                    <p className="text-2xl font-semibold text-[#0f172a]">{value}</p>
-                    <p className="text-xs font-medium text-[#0f172a] mt-0.5">{label}</p>
+                    <p className="text-2xl font-semibold text-ink">{value}</p>
+                    <p className="text-xs font-medium text-ink mt-0.5">{label}</p>
                     <p className="text-xs text-[#94a3b8] mt-0.5">{description}</p>
                   </CardContent>
                 </Card>
@@ -296,9 +296,9 @@ export function DashboardPage() {
                   >
                     <ActivityIcon type={item.type} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#0f172a] truncate">
+                      <p className="text-sm font-medium text-ink truncate">
                         {item.leadName && (
-                          <span className="text-[#4f46e5]">{item.leadName} — </span>
+                          <span className="text-brand-dark">{item.leadName} — </span>
                         )}
                         {item.label}
                       </p>
@@ -346,7 +346,7 @@ export function DashboardPage() {
                             {label}
                           </span>
                         </div>
-                        <span className={`text-sm font-medium ${status === 'unverified' && count > 0 ? 'text-amber-700' : 'text-[#0f172a]'}`}>
+                        <span className={`text-sm font-medium ${status === 'unverified' && count > 0 ? 'text-amber-700' : 'text-ink'}`}>
                           {count}
                         </span>
                       </div>
@@ -377,7 +377,7 @@ export function DashboardPage() {
                 <button
                   key={to}
                   onClick={() => navigate(to)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#475569] hover:bg-[#f9fafb] hover:text-[#0f172a] transition-colors text-left"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-[#475569] hover:bg-[#f9fafb] hover:text-ink transition-colors text-left"
                 >
                   <Icon className="w-4 h-4 text-[#94a3b8]" />
                   {label}

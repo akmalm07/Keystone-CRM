@@ -16,9 +16,9 @@ export function Input({ icon: Icon, error, className, ...props }: InputProps) {
       )}
       <input
         className={cn(
-          'w-full bg-white border border-[#e5e7eb] rounded-lg text-sm text-[#0f172a] placeholder-[#94a3b8]',
+          'w-full bg-white border border-[#e5e7eb] rounded-lg text-sm text-ink placeholder-[#94a3b8]',
           'px-3 py-2 outline-none transition-colors',
-          'focus:border-[#4f46e5] focus:ring-2 focus:ring-[#eef2ff]',
+          'focus:border-brand focus:ring-2 focus:ring-brand-100',
           'disabled:bg-[#f9fafb] disabled:cursor-not-allowed',
           Icon && 'pl-9',
           error && 'border-red-400 focus:border-red-400 focus:ring-red-50',
@@ -38,9 +38,9 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        'w-full bg-white border border-[#e5e7eb] rounded-lg text-sm text-[#0f172a] placeholder-[#94a3b8]',
+        'w-full bg-white border border-[#e5e7eb] rounded-lg text-sm text-ink placeholder-[#94a3b8]',
         'px-3 py-2 outline-none transition-colors resize-none',
-        'focus:border-[#4f46e5] focus:ring-2 focus:ring-[#eef2ff]',
+        'focus:border-brand focus:ring-2 focus:ring-brand-100',
         className
       )}
       {...props}

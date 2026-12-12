@@ -12,7 +12,7 @@ export function Card({ children, className, onClick }: CardProps) {
       onClick={onClick}
       className={cn(
         'bg-white border border-[#e5e7eb] rounded-xl shadow-card',
-        onClick && 'cursor-pointer hover:border-[#c7d2fe] transition-colors',
+        onClick && 'cursor-pointer hover:border-brand-200 transition-colors',
         className
       )}
     >
@@ -39,7 +39,7 @@ export function CardContent({ children, className }: { children: React.ReactNode
 
 export function CardTitle({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <h3 className={cn('text-sm font-semibold text-[#0f172a]', className)}>
+    <h3 className={cn('text-sm font-semibold text-ink', className)}>
       {children}
     </h3>
   )

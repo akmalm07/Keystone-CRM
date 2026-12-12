@@ -109,7 +109,7 @@ export function LoginPage() {
   const displayError = localError ?? authError
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#172033]">
+    <div className="min-h-screen bg-paper text-ink">
       <header className="mx-auto max-w-7xl px-6 py-5 lg:px-8"><PublicBrand /></header>
       <div className="mx-auto max-w-md px-6 pb-12 pt-10 sm:pt-16">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
@@ -125,7 +125,7 @@ export function LoginPage() {
           </div>
 
           {/* Mode toggle */}
-          <div className="flex gap-1 bg-[#f7f8fa] border border-[#e5e7eb] rounded-lg p-1 mb-6">
+          <div className="flex gap-1 bg-paper border border-[#e5e7eb] rounded-lg p-1 mb-6">
             {(['login', 'signup'] as const).map((m) => (
               <button
                 key={m}
@@ -137,8 +137,8 @@ export function LoginPage() {
                 }}
                 className={`flex-1 py-1.5 rounded-md text-sm font-medium transition-colors capitalize ${
                   mode === m
-                    ? 'bg-white text-[#172033] shadow-sm'
-                    : 'text-[#475569] hover:text-[#172033]'
+                    ? 'bg-white text-ink shadow-sm'
+                    : 'text-[#475569] hover:text-ink'
                 }`}
               >
                 {m === 'login' ? 'Sign In' : 'Sign Up'}
@@ -154,7 +154,7 @@ export function LoginPage() {
             className={publicSecondary + ' mb-4 w-full'}
           >
             {googleLoading ? (
-              <svg className="w-4 h-4 animate-spin text-[#4f46e5]" viewBox="0 0 24 24" fill="none">
+              <svg className="w-4 h-4 animate-spin text-brand-dark" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
@@ -236,7 +236,7 @@ export function LoginPage() {
 
             {mode === 'login' && (
               <button type="button" disabled={resetLoading} onClick={requestPasswordReset}
-                className="text-sm font-medium text-indigo-700 hover:underline">
+                className="text-sm font-medium text-brand-dark hover:underline">
                 {resetLoading ? 'Requesting reset…' : 'Forgot your password?'}
               </button>
             )}
@@ -285,9 +285,9 @@ export function LoginPage() {
           <div className="mt-6 pt-6 border-t border-[#e5e7eb]">
             <p className="text-xs text-center text-slate-600">
               By continuing, you agree to our{' '}
-              <a href="/terms" className="text-[#4f46e5] hover:underline">Terms of Service</a>
+              <a href="/terms" className="text-brand-dark hover:underline">Terms of Service</a>
               {' '}and{' '}
-              <a href="/privacy" className="text-[#4f46e5] hover:underline">Privacy Policy</a>
+              <a href="/privacy" className="text-brand-dark hover:underline">Privacy Policy</a>
             </p>
           </div>
         </div>

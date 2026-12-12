@@ -26,12 +26,12 @@ export function TopNav({ onMenuClick }: TopNavProps) {
     <header className="h-16 bg-[#fdfdfc]/95 border-b border-slate-200 flex items-center px-5 gap-4 flex-shrink-0">
       <button
         onClick={onMenuClick}
-        className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#14253a] transition-colors"
+        className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-ink transition-colors"
       >
         <Menu className="w-5 h-5" />
       </button>
 
-      <h1 className="text-sm font-semibold text-[#14253a]">{title}</h1>
+      <h1 className="text-sm font-semibold text-ink">{title}</h1>
 
       <div className="flex-1" />
 
@@ -41,7 +41,7 @@ export function TopNav({ onMenuClick }: TopNavProps) {
         <input
           type="text"
           placeholder="Search..."
-          className="bg-transparent text-sm text-[#14253a] placeholder-slate-400 outline-none w-full"
+          className="bg-transparent text-sm text-ink placeholder-slate-400 outline-none w-full"
         />
       </div>
 

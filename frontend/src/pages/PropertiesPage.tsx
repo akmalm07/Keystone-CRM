@@ -111,10 +111,10 @@ function SortableHeader({ label, sortKey, sort, onSort }: {
   return (
     <button
       onClick={() => onSort(sortKey)}
-      className="flex items-center gap-1 text-xs font-semibold text-[#94a3b8] uppercase tracking-wide hover:text-[#4f46e5] transition-colors group"
+      className="flex items-center gap-1 text-xs font-semibold text-[#94a3b8] uppercase tracking-wide hover:text-brand-dark transition-colors group"
     >
       {label}
-      <span className={`text-xs ${sort.key === sortKey ? 'text-[#4f46e5]' : 'text-[#cbd5e1] group-hover:text-[#4f46e5]'}`}>
+      <span className={`text-xs ${sort.key === sortKey ? 'text-brand-dark' : 'text-[#cbd5e1] group-hover:text-brand-dark'}`}>
         {getSortIndicator(sort, sortKey)}
       </span>
     </button>
@@ -124,11 +124,11 @@ function SortableHeader({ label, sortKey, sort, onSort }: {
 function SectionHeader({ number, title, subtitle }: { number: number; title: string; subtitle?: string }) {
   return (
     <div className="flex items-start gap-3 mb-4">
-      <div className="w-6 h-6 rounded-full bg-[#4f46e5] text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+      <div className="w-6 h-6 rounded-full bg-ink text-white text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
         {number}
       </div>
       <div>
-        <h4 className="text-sm font-semibold text-[#0f172a]">{title}</h4>
+        <h4 className="text-sm font-semibold text-ink">{title}</h4>
         {subtitle && <p className="text-xs text-[#94a3b8] mt-0.5">{subtitle}</p>}
       </div>
     </div>
@@ -205,9 +205,9 @@ function DeleteConfirmModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <h3 className="text-base font-semibold text-[#0f172a] mb-2">Delete Property</h3>
+        <h3 className="text-base font-semibold text-ink mb-2">Delete Property</h3>
         <p className="text-sm text-[#475569] mb-1">
-          Are you sure you want to delete <span className="font-medium text-[#0f172a]">{title}</span>?
+          Are you sure you want to delete <span className="font-medium text-ink">{title}</span>?
         </p>
         <p className="text-xs text-[#94a3b8] mb-6">
           The property will be marked for deletion and removed within 30 days.
@@ -308,7 +308,7 @@ function PropertyModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#e5e7eb]">
           <div>
-            <h3 className="text-base font-semibold text-[#0f172a]">
+            <h3 className="text-base font-semibold text-ink">
               {mode === 'add' ? 'Add New Property' : 'Edit Property'}
             </h3>
             <p className="text-xs text-[#94a3b8] mt-0.5">
@@ -336,18 +336,18 @@ function PropertyModal({
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Address Line 1 <span className="text-red-500">*</span></label>
                 <input type="text" value={form.addressLine1} onChange={set('addressLine1')} placeholder="e.g. 123 Maple Street"
-                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.addressLine1 ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.addressLine1 ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                 {errors.addressLine1 && <p className="text-xs text-red-600 mt-1">{errors.addressLine1}</p>}
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Address Line 2 <span className="text-[#94a3b8] font-normal">(optional)</span></label>
                 <input type="text" value={form.addressLine2} onChange={set('addressLine2')} placeholder="e.g. Unit 4B"
-                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors" />
+                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors" />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Status <span className="text-red-500">*</span></label>
                 <select value={form.status} onChange={set('status')}
-                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors bg-white ${errors.status ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`}>
+                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors bg-white ${errors.status ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}>
                   <option value="">Select a status...</option>
                   <option value="draft">Draft — Not yet listed, still being prepared</option>
                   <option value="open">Open — Actively listed and available</option>
@@ -367,7 +367,7 @@ function PropertyModal({
                 <div className="relative">
                   <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
                   <input type="number" min="0" step="1000" value={form.price} onChange={set('price')} placeholder="e.g. 450000"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.price ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.price ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                 </div>
                 {errors.price && <p className="text-xs text-red-600 mt-1">{errors.price}</p>}
               </div>
@@ -376,7 +376,7 @@ function PropertyModal({
                 <div className="relative">
                   <Square className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
                   <input type="number" min="0" step="1" value={form.sqft} onChange={set('sqft')} placeholder="e.g. 2100"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.sqft ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.sqft ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                 </div>
                 {errors.sqft && <p className="text-xs text-red-600 mt-1">{errors.sqft}</p>}
               </div>
@@ -385,7 +385,7 @@ function PropertyModal({
                 <div className="relative">
                   <Bed className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
                   <input type="number" min="0" step="1" value={form.bedrooms} onChange={set('bedrooms')} placeholder="e.g. 3"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bedrooms ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bedrooms ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                 </div>
                 {errors.bedrooms && <p className="text-xs text-red-600 mt-1">{errors.bedrooms}</p>}
               </div>
@@ -394,7 +394,7 @@ function PropertyModal({
                 <div className="relative">
                   <Bath className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
                   <input type="number" min="0" step="0.5" value={form.bathrooms} onChange={set('bathrooms')} placeholder="e.g. 2.5"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bathrooms ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bathrooms ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                 </div>
                 {errors.bathrooms && <p className="text-xs text-red-600 mt-1">{errors.bathrooms}</p>}
               </div>
@@ -414,7 +414,7 @@ function PropertyModal({
               </div>
               <textarea value={form.description} onChange={set('description')} rows={8}
                 placeholder="Example: 3-bedroom, 2.5-bath colonial in the heart of Westfield..."
-                className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.description ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`}
+                className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.description ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}
                 style={{ minHeight: '200px' }} />
               {errors.description && <p className="text-xs text-red-600 mt-1">{errors.description}</p>}
             </div>
@@ -427,7 +427,7 @@ function PropertyModal({
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Source <span className="text-[#94a3b8] font-normal">(optional)</span></label>
                 <select value={form.source} onChange={set('source')}
-                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors bg-white">
+                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors bg-white">
                   <option value="">Select a source...</option>
                   <option value="zillow">Zillow</option>
                   <option value="realtor">Realtor.com</option>
@@ -438,7 +438,7 @@ function PropertyModal({
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">External ID <span className="text-[#94a3b8] font-normal">(optional)</span></label>
                 <input type="text" value={form.externalId} onChange={set('externalId')} placeholder="e.g. 12345678_zpid"
-                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors" />
+                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors" />
                 <p className="text-xs text-[#94a3b8] mt-1">Optional. Zillow Listing ID, Realtor Listing ID, MLS ID, or another external identifier.</p>
               </div>
             </div>
@@ -589,7 +589,7 @@ export function PropertiesPage() {
       )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#0f172a] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+        <div className="fixed bottom-6 right-6 z-50 bg-ink text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
           <span className="text-emerald-400">✓</span>
           {toast}
         </div>
@@ -599,7 +599,7 @@ export function PropertiesPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-[#0f172a]">Properties</h2>
+            <h2 className="text-lg font-semibold text-ink">Properties</h2>
             <p className="text-sm text-[#94a3b8] mt-0.5">{filtered.length} of {properties.length} properties</p>
           </div>
           <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={openAdd}>
@@ -615,13 +615,13 @@ export function PropertiesPage() {
           <div className="flex items-center gap-2 flex-wrap">
             {['all', 'open', 'draft', 'archived'].map((s) => (
               <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? 'bg-[#4f46e5] text-white' : 'bg-white border border-[#e5e7eb] text-[#475569] hover:bg-[#f9fafb]'}`}>
+                className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? 'bg-ink text-white' : 'bg-white border border-[#e5e7eb] text-[#475569] hover:bg-[#f9fafb]'}`}>
                 {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
               </button>
             ))}
             <div className="flex items-center gap-1 ml-2 bg-[#f9fafb] border border-[#e5e7eb] rounded-lg p-1">
-              <button onClick={() => setViewMode('grid')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'grid' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#94a3b8]'}`}>Grid</button>
-              <button onClick={() => setViewMode('table')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'table' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#94a3b8]'}`}>Table</button>
+              <button onClick={() => setViewMode('grid')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'grid' ? 'bg-white text-ink shadow-sm' : 'text-[#94a3b8]'}`}>Grid</button>
+              <button onClick={() => setViewMode('table')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'table' ? 'bg-white text-ink shadow-sm' : 'text-[#94a3b8]'}`}>Table</button>
             </div>
           </div>
         </div>
@@ -632,7 +632,7 @@ export function PropertiesPage() {
             <span className="text-xs text-[#94a3b8] font-medium">Sort by:</span>
             {(['address', 'price', 'bedrooms', 'status'] as PropertySortKey[]).map((key) => (
               <button key={key} onClick={() => handleSort(key)}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors border ${sort.key === key ? 'bg-[#eef2ff] text-[#4f46e5] border-[#c7d2fe]' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors border ${sort.key === key ? 'bg-brand-50 text-brand-dark border-brand-200' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
                 {key.charAt(0).toUpperCase() + key.slice(1)}
                 <span className="text-[10px]">{getSortIndicator(sort, key)}</span>
               </button>
@@ -658,15 +658,13 @@ export function PropertiesPage() {
                 const priceVal     = property.price     ?? 0
                 return (
                   <Card key={property.id} className="overflow-hidden">
-                    <div className="h-40 bg-[#f1f5f9] flex items-center justify-center border-b border-[#e5e7eb]">
-                      <img
-                        src={`https://placehold.co/400x160/eef2ff/4f46e5?text=${encodeURIComponent(bedroomsVal + 'BR+Property')}&font=lato`}
-                        alt="Property" className="w-full h-full object-cover"
-                      />
+                    <div className="h-40 bg-navy-50 flex flex-col items-center justify-center gap-2 border-b border-[#e5e7eb] text-navy" aria-hidden="true">
+                      <Building2 className="w-8 h-8" strokeWidth={1.5} />
+                      <span className="text-xs font-semibold uppercase tracking-[.12em] text-navy-700">{bedroomsVal} BR Property</span>
                     </div>
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <p className="text-sm font-semibold text-[#0f172a] leading-snug line-clamp-2 flex-1">
+                        <p className="text-sm font-semibold text-ink leading-snug line-clamp-2 flex-1">
                           <HighlightedText text={address} query={search} />
                         </p>
                         <div className="flex items-center gap-1 flex-shrink-0">
@@ -675,7 +673,7 @@ export function PropertiesPage() {
                         </div>
                       </div>
                       {Number(priceVal) > 0 && (
-                        <p className="text-lg font-semibold text-[#4f46e5] mb-3">{formatCurrency(Number(priceVal))}</p>
+                        <p className="text-lg font-semibold text-brand-dark mb-3">{formatCurrency(Number(priceVal))}</p>
                       )}
                       <div className="flex items-center gap-3 text-xs text-[#475569]">
                         {Number(bedroomsVal)  > 0 && <span className="flex items-center gap-1"><Bed  className="w-3.5 h-3.5 text-[#94a3b8]" />{bedroomsVal} bd</span>}
@@ -721,12 +719,12 @@ export function PropertiesPage() {
                     return (
                       <div key={property.id} className="grid grid-cols-1 sm:grid-cols-[3fr_1fr_1fr_1fr_1fr_1fr_44px] gap-4 px-5 py-3.5 hover:bg-[#f9fafb] transition-colors items-center">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-[#0f172a] truncate">
+                          <p className="text-sm font-medium text-ink truncate">
                             <HighlightedText text={address} query={search} />
                           </p>
                           <p className="text-xs text-[#94a3b8]">{property.source}</p>
                         </div>
-                        <span className="text-sm text-[#0f172a] font-medium">{property.price ? formatCurrency(Number(property.price)) : '—'}</span>
+                        <span className="text-sm text-ink font-medium">{property.price ? formatCurrency(Number(property.price)) : '—'}</span>
                         <span className="text-sm text-[#475569]">{property.bedrooms  != null ? `${property.bedrooms} bd`  : '—'}</span>
                         <span className="text-sm text-[#475569]">{property.bathrooms != null ? `${property.bathrooms} ba` : '—'}</span>
                         <PropertyStatusBadge status={property.status} />

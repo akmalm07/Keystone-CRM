@@ -33,7 +33,7 @@ export function DemoMemory({ entries, matchedIds, searching }: {
     <div className="demo-memory">
       <svg className="demo-memory-light" data-searching={searching} viewBox="0 0 520 42" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          <linearGradient id={gradient}><stop stopColor="#20a6ec" /><stop offset=".45" stopColor="#814cf5" /><stop offset="1" stopColor="#dc8e27" /></linearGradient>
+          <linearGradient id={gradient}><stop stopColor="#17283b" /><stop offset=".45" stopColor="#3b6b94" /><stop offset="1" stopColor="#c77c26" /></linearGradient>
         </defs>
         <path d="M 0 8 H 185 Q 209 8 226 23 Q 244 36 268 36 H 520" fill="none" stroke="#d9e0ee" strokeWidth="1.4" />
         <path className="demo-light-draw" d="M 0 8 H 185 Q 209 8 226 23 Q 244 36 268 36 H 520" fill="none" stroke={`url(#${gradient})`} strokeWidth="3" pathLength="100" />

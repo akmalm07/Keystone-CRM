@@ -146,7 +146,7 @@ export function MessagesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-[#0f172a]">Messages</h2>
+        <h2 className="text-lg font-semibold text-ink">Messages</h2>
         <p className="text-sm text-[#94a3b8] mt-0.5">
           {filteredConversations.length} of {allConversations.length} conversations
         </p>
@@ -190,23 +190,23 @@ export function MessagesPage() {
                   onClick={() => handleSelectConv(conv.id)}
                   className={`w-full flex items-start gap-3 px-3 py-3 text-left transition-colors ${
                     selectedConv?.id === conv.id
-                      ? 'bg-[#eef2ff]'
+                      ? 'bg-brand-50'
                       : 'hover:bg-[#f9fafb]'
                   }`}
                 >
                   <div className="relative flex-shrink-0">
-                    <div className="w-9 h-9 rounded-full bg-[#eef2ff] flex items-center justify-center">
-                      <span className="text-xs font-semibold text-[#4f46e5]">
+                    <div className="w-9 h-9 rounded-full bg-brand-50 flex items-center justify-center">
+                      <span className="text-xs font-semibold text-brand-dark">
                         {getInitials(conv.leadName)}
                       </span>
                     </div>
                     {conv.unread && (
-                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-[#4f46e5] rounded-full border-2 border-white" />
+                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-ink rounded-full border-2 border-white" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-0.5">
-                      <span className={`text-sm truncate ${conv.unread ? 'font-semibold text-[#0f172a]' : 'font-medium text-[#475569]'}`}>
+                      <span className={`text-sm truncate ${conv.unread ? 'font-semibold text-ink' : 'font-medium text-[#475569]'}`}>
                         <HighlightedText text={conv.leadName} query={search} />
                       </span>
                       <span className="text-[10px] text-[#94a3b8] flex-shrink-0 ml-1">
@@ -217,7 +217,7 @@ export function MessagesPage() {
                       <HighlightedText text={conv.lastMessage.body} query={search} />
                     </p>
                     <div className="mt-1">
-                      <Badge variant={conv.channel === 'sms' ? 'indigo' : 'default'}>
+                      <Badge variant={conv.channel === 'sms' ? 'accent' : 'default'}>
                         {conv.channel === 'sms' ? (
                           <span className="flex items-center gap-1">
                             <Phone className="w-2.5 h-2.5" />SMS
@@ -250,13 +250,13 @@ export function MessagesPage() {
             <>
               {/* Thread header */}
               <div className="px-5 py-3.5 border-b border-[#e5e7eb] flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-[#eef2ff] flex items-center justify-center">
-                  <span className="text-xs font-semibold text-[#4f46e5]">
+                <div className="w-8 h-8 rounded-full bg-brand-50 flex items-center justify-center">
+                  <span className="text-xs font-semibold text-brand-dark">
                     {getInitials(selectedConv.leadName)}
                   </span>
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-[#0f172a]">{selectedConv.leadName}</p>
+                  <p className="text-sm font-semibold text-ink">{selectedConv.leadName}</p>
                   <p className="text-xs text-[#94a3b8] capitalize">
                     {selectedConv.channel} conversation
                   </p>
@@ -273,8 +273,8 @@ export function MessagesPage() {
                     <div
                       className={`max-w-[70%] px-4 py-2.5 rounded-xl text-sm ${
                         msg.direction === 'outbound'
-                          ? 'bg-[#4f46e5] text-white'
-                          : 'bg-[#f9fafb] text-[#0f172a] border border-[#e5e7eb]'
+                          ? 'bg-navy-700 text-white'
+                          : 'bg-[#f9fafb] text-ink border border-[#e5e7eb]'
                       }`}
                     >
                       <p>
@@ -286,7 +286,7 @@ export function MessagesPage() {
                       </p>
                       <p
                         className={`text-[10px] mt-1 ${
-                          msg.direction === 'outbound' ? 'text-indigo-200' : 'text-[#94a3b8]'
+                          msg.direction === 'outbound' ? 'text-slate-300' : 'text-[#94a3b8]'
                         }`}
                       >
                         {formatRelativeTime(msg.sentAt)}

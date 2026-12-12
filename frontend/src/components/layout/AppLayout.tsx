@@ -7,7 +7,7 @@ export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
-    <div className="flex h-screen bg-[#f4f5f3] overflow-hidden">
+    <div className="flex h-screen bg-paper overflow-hidden">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div

@@ -94,13 +94,13 @@ export function ConfirmEmailPage() {
         <div className="bg-white border border-[#e5e7eb] rounded-xl shadow-card p-8">
           //{ Icon }
           <div className="flex justify-center mb-4">
-            <div className="w-14 h-14 rounded-full bg-indigo-50 flex items-center justify-center">
-              <Mail className="w-7 h-7 text-[#4f46e5]" />
+            <div className="w-14 h-14 rounded-full bg-brand-50 flex items-center justify-center">
+              <Mail className="w-7 h-7 text-brand-dark" />
             </div>
           </div>
 
           <div className="text-center mb-6">
-            <h1 className="text-lg font-semibold text-[#0f172a] mb-1">Check your email</h1>
+            <h1 className="text-lg font-semibold text-ink mb-1">Check your email</h1>
             <p className="text-sm text-[#94a3b8]">
               We sent a 6-digit confirmation code to{' '}
               {email ? (
@@ -125,7 +125,7 @@ export function ConfirmEmailPage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
                 placeholder="123456"
-                className="w-full bg-white border border-[#e5e7eb] rounded-lg text-sm text-[#0f172a] placeholder-[#94a3b8] px-3 py-2 outline-none transition-colors focus:border-[#4f46e5] focus:ring-2 focus:ring-[#eef2ff] text-center tracking-widest text-lg"
+                className="w-full bg-white border border-[#e5e7eb] rounded-lg text-sm text-ink placeholder-[#94a3b8] px-3 py-2 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand-100 text-center tracking-widest text-lg"
               />
             </div>
 
@@ -144,7 +144,7 @@ export function ConfirmEmailPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[#4f46e5] text-white rounded-lg text-sm font-medium hover:bg-[#4338ca] transition-colors focus:outline-none focus:ring-2 focus:ring-[#4f46e5] focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-ink text-white rounded-lg text-sm font-medium hover:bg-ink-soft transition-colors focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -161,7 +161,7 @@ export function ConfirmEmailPage() {
               type="button"
               onClick={handleResend}
               disabled={resending}
-              className="inline-flex items-center gap-1.5 text-sm text-[#4f46e5] hover:text-[#4338ca] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 text-sm text-brand-dark hover:text-ink disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
               {resending ? 'Resending…' : 'Resend code'}
@@ -170,7 +170,7 @@ export function ConfirmEmailPage() {
         </div>
 
         <p className="text-center text-xs text-[#94a3b8] mt-6">
-          © 2025 RealCRM. All rights reserved.
+          © {new Date().getFullYear()} Keystone CRM. All rights reserved.
         </p>
       </div>
     </div>

@@ -31,7 +31,7 @@ function IntegrationCard({ icon, title, description, connected, provider, availa
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5">
-          <p className="text-sm font-medium text-[#0f172a]">{title}</p>
+          <p className="text-sm font-medium text-ink">{title}</p>
           {connected === null ? null : connected ? (
             <span className="flex items-center gap-1 text-xs text-emerald-600">
               <CheckCircle2 className="w-3 h-3" />
@@ -46,7 +46,7 @@ function IntegrationCard({ icon, title, description, connected, provider, availa
         </div>
         <p className="text-xs text-[#94a3b8]">{description}</p>
       </div>
-      {available ? <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-indigo-700"
+      {available ? <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-brand-dark"
         href={BACKEND_URL + 'auth/' + provider + '/connect'}>
         {connected ? 'Reconnect' : 'Connect'}
       </a> : <span className="text-xs text-slate-500">Unavailable</span>}
@@ -144,7 +144,7 @@ export function SettingsPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h2 className="text-lg font-semibold text-[#0f172a]">Settings</h2>
+        <h2 className="text-lg font-semibold text-ink">Settings</h2>
         <p className="text-sm text-[#94a3b8] mt-0.5">Manage your account and integrations</p>
       </div>
 
@@ -155,11 +155,11 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-4 pb-4 border-[#f1f5f9]">
-            <div className="w-14 h-14 rounded-full bg-[#4f46e5] flex items-center justify-center">
+            <div className="w-14 h-14 rounded-full bg-ink flex items-center justify-center">
               <span className="text-white text-lg font-semibold">{initials}</span>
             </div>
             <div>
-              <p className="text-sm font-medium text-[#0f172a]">{user?.name}</p>
+              <p className="text-sm font-medium text-ink">{user?.name}</p>
               <p className="text-xs text-[#94a3b8]">{user?.email}</p>
             </div>
           </div>
@@ -245,7 +245,7 @@ export function SettingsPage() {
                 className="flex items-center justify-between py-2 border-b border-[#f1f5f9]"
               >
                 <div>
-                  <p className="text-sm font-medium text-[#0f172a]">{label}</p>
+                  <p className="text-sm font-medium text-ink">{label}</p>
                   <p className="text-xs text-[#94a3b8]">{description}</p>
                 </div>
 
@@ -292,8 +292,8 @@ export function SettingsPage() {
         <CardContent>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-[#0f172a]">Sign out</p>
-              <p className="text-xs text-[#94a3b8]">Sign out of your RealCRM account</p>
+              <p className="text-sm font-medium text-ink">Sign out</p>
+              <p className="text-xs text-[#94a3b8]">Sign out of your Keystone account</p>
             </div>
             <Button variant="danger" size="sm" onClick={handleLogout}>
               Sign Out
@@ -305,7 +305,7 @@ export function SettingsPage() {
           <CardContent>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-[#0f172a]">Change Password</p>
+                <p className="text-sm font-medium text-ink">Change Password</p>
                 <p className="text-xs text-[#94a3b8]">Change your password</p>
               </div>
               <Button variant="danger" size="sm" onClick={handleChangePassword}>
@@ -314,7 +314,7 @@ export function SettingsPage() {
             </div>
             {resetError && <p role="alert" className="mt-3 text-sm text-red-700">{resetError}</p>}
             {sentEmail && (
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
                 <CheckCircle2 size={18} />
                 Check your inbox for the password reset link.
               </div>

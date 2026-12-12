@@ -1,6 +1,6 @@
 import { cn } from '../../lib/utils'
 
-type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'muted' | 'indigo'
+type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'muted' | 'accent'
 
 interface BadgeProps {
   children: React.ReactNode
@@ -14,7 +14,7 @@ const variantStyles: Record<BadgeVariant, string> = {
   warning: 'bg-amber-50 text-amber-700 border border-amber-100',
   danger: 'bg-red-50 text-red-600 border border-red-100',
   muted: 'bg-[#f9fafb] text-[#94a3b8] border border-[#e5e7eb]',
-  indigo: 'bg-[#eef2ff] text-[#4f46e5] border border-indigo-100',
+  accent: 'bg-brand-50 text-brand-dark border border-brand-100',
 }
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
@@ -33,7 +33,7 @@ export function Badge({ children, variant = 'default', className }: BadgeProps) 
 
 export function LeadStatusBadge({ status }: { status: string }) {
   const config: Record<string, { label: string; variant: BadgeVariant }> = {
-    new: { label: 'New', variant: 'indigo' },
+    new: { label: 'New', variant: 'accent' },
     active: { label: 'Active', variant: 'success' },
     cold: { label: 'Cold', variant: 'muted' },
     converted: { label: 'Converted', variant: 'success' },

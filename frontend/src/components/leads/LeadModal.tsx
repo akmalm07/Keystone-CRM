@@ -129,7 +129,7 @@ export function LeadModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#e5e7eb]">
           <div>
-            <h3 className="text-base font-semibold text-[#0f172a]">{mode === 'add' ? 'Refer a Lead' : 'Edit Lead'}</h3>
+            <h3 className="text-base font-semibold text-ink">{mode === 'add' ? 'Refer a Lead' : 'Edit Lead'}</h3>
             <p className="text-xs text-[#94a3b8] mt-0.5">
               {mode === 'add'
                 ? 'Add a referred lead to your CRM. The more detail you provide, the better the AI can engage them.'
@@ -152,7 +152,7 @@ export function LeadModal({
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Full Name <span className="text-red-500">*</span></label>
                 <input type="text" value={form.name} onChange={set('name')} placeholder="e.g. Jane Smith"
-                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.name ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.name ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                 {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name}</p>}
               </div>
               {errors.contact && <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-xs text-red-700">{errors.contact}</div>}
@@ -160,13 +160,13 @@ export function LeadModal({
                 <div>
                   <label className="block text-xs font-medium text-[#475569] mb-1.5">Email Address</label>
                   <input type="email" value={form.email} onChange={set('email')} placeholder="jane@example.com"
-                    className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.email ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                    className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.email ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                   {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#475569] mb-1.5">Phone Number</label>
                   <input type="tel" value={form.phone} onChange={set('phone')} placeholder="(555) 000-0000"
-                    className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors" />
+                    className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors" />
                 </div>
               </div>
             </div>
@@ -178,7 +178,7 @@ export function LeadModal({
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Lead Source</label>
-                <select value={form.source} onChange={set('source')} className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors bg-white">
+                <select value={form.source} onChange={set('source')} className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors bg-white">
                   <option value="referral">Referral — Personally referred by someone</option>
                   <option value="zillow">Zillow</option>
                   <option value="streeteasy">StreetEasy</option>
@@ -190,7 +190,7 @@ export function LeadModal({
                 <div>
                   <label className="block text-xs font-medium text-[#475569] mb-1.5">Referrer <span className="text-red-500">*</span></label>
                   <input type="text" value={form.sourceId} onChange={set('sourceId')} placeholder="e.g. John Smith"
-                    className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.sourceId ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                    className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.sourceId ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                   {errors.sourceId && <p className="text-xs text-red-600 mt-1">{errors.sourceId}</p>}
                 </div>
               )}
@@ -198,13 +198,13 @@ export function LeadModal({
                 <div>
                   <label className="block text-xs font-medium text-[#475569] mb-1.5">Source ID <span className="text-[#94a3b8] font-normal">(optional)</span></label>
                   <input type="text" value={form.sourceId} onChange={set('sourceId')} placeholder="e.g. Zillow inquiry ID, MLS ID"
-                    className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors" />
+                    className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors" />
                 </div>
               )}
               {properties.length > 0 && (
                 <div>
                   <label className="block text-xs font-medium text-[#475569] mb-1.5">Interested Property <span className="text-[#94a3b8] font-normal">(optional)</span></label>
-                  <select value={form.propertyId} onChange={set('propertyId')} className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors bg-white">
+                  <select value={form.propertyId} onChange={set('propertyId')} className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors bg-white">
                     <option value="">No specific property</option>
                     {properties.map((p) => (
                       <option key={p.id} value={p.id}>{p.address ?? p.addressLine1 ?? `Property #${p.id}`}</option>
@@ -225,7 +225,7 @@ export function LeadModal({
               </div>
               <textarea value={form.notes} onChange={set('notes')} rows={5}
                 placeholder={`Example:\nJane was referred by Mike Johnson. She's looking to buy a 3-bedroom home in the Westfield area within the next 3 months. Budget is around $450k...`}
-                className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-[#4f46e5] transition-colors resize-y leading-relaxed"
+                className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors resize-y leading-relaxed"
                 style={{ minHeight: '120px' }} />
             </div>
           )}
@@ -238,7 +238,7 @@ export function LeadModal({
               <div className="flex gap-2 mb-4">
                 {(['ai', 'manual', 'none'] as MessageMode[]).map((m) => (
                   <button key={m} type="button" onClick={() => setMessageMode(m)}
-                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors ${form.messageMode === m ? 'bg-[#4f46e5] text-white border-[#4f46e5]' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors ${form.messageMode === m ? 'bg-ink text-white border-ink' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
                     {m === 'ai'     && <><Sparkles className="w-4 h-4" />AI</>}
                     {m === 'manual' && <><MessageSquare className="w-4 h-4" />Manual</>}
                     {m === 'none'   && <><BellOff className="w-4 h-4" />None</>}
@@ -247,9 +247,9 @@ export function LeadModal({
               </div>
 
               {form.messageMode === 'ai' && (
-                <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-3 flex items-start gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-indigo-800">Send an AI-written opening message using your preferred contact channel when delivery is configured.</p>
+                <div className="bg-brand-50 border border-brand-200 rounded-lg px-4 py-3 flex items-start gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-brand flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-brand-dark">Send an AI-written opening message using your preferred contact channel when delivery is configured.</p>
                 </div>
               )}
 
@@ -273,12 +273,12 @@ export function LeadModal({
                         <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
                           <MessageSquare className="w-3 h-3 text-emerald-600" />
                         </div>
-                        <span className="text-xs font-semibold text-[#0f172a] uppercase tracking-wide">SMS Message</span>
+                        <span className="text-xs font-semibold text-ink uppercase tracking-wide">SMS Message</span>
                         <span className="text-xs text-[#94a3b8]">— sent to {form.phone}</span>
                       </div>
                       <textarea value={form.smsMessage} onChange={set('smsMessage')} rows={4}
                         placeholder={`Example:\nHi ${firstName}! This is Sarah from Westfield Realty. Mike Johnson mentioned you're looking for a home in the area — I'd love to help! Do you have a few minutes to chat this week?`}
-                        className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.smsMessage ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`}
+                        className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.smsMessage ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}
                         style={{ minHeight: '100px' }} />
                       {errors.smsMessage && <p className="text-xs text-red-600 mt-1">{errors.smsMessage}</p>}
                     </div>
@@ -287,23 +287,23 @@ export function LeadModal({
                   {hasEmail && (
                     <div className="border border-[#e5e7eb] rounded-xl p-4 space-y-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <MessageSquare className="w-3 h-3 text-blue-600" />
+                        <div className="w-5 h-5 rounded-full bg-navy-50 flex items-center justify-center flex-shrink-0">
+                          <MessageSquare className="w-3 h-3 text-navy" />
                         </div>
-                        <span className="text-xs font-semibold text-[#0f172a] uppercase tracking-wide">Email Message</span>
+                        <span className="text-xs font-semibold text-ink uppercase tracking-wide">Email Message</span>
                         <span className="text-xs text-[#94a3b8]">— sent to {form.email}</span>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#475569] mb-1.5">Subject <span className="text-red-500">*</span></label>
                         <input type="text" value={form.emailSubject} onChange={set('emailSubject')} placeholder="e.g. Following up on your home search"
-                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.emailSubject ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.emailSubject ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                         {errors.emailSubject && <p className="text-xs text-red-600 mt-1">{errors.emailSubject}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#475569] mb-1.5">Body <span className="text-red-500">*</span></label>
                         <textarea value={form.emailBody} onChange={set('emailBody')} rows={5}
                           placeholder={`Example:\nHi ${firstName},\n\nMike Johnson mentioned you're looking for a home in the Westfield area. I'd love to connect!\n\nBest,\nSarah`}
-                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.emailBody ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`}
+                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.emailBody ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}
                           style={{ minHeight: '140px' }} />
                         {errors.emailBody && <p className="text-xs text-red-600 mt-1">{errors.emailBody}</p>}
                       </div>

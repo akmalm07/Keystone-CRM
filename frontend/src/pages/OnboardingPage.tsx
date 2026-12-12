@@ -76,11 +76,11 @@ function StepHeader({
 }) {
   return (
     <div className="mb-8 text-center">
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-brand">
         {icon}
       </div>
-      <h2 className="text-2xl font-bold text-gray-900">{title}</h2>
-      {subtitle && <p className="mt-2 text-sm text-gray-500">{subtitle}</p>}
+      <h2 className="text-2xl font-bold text-slate-900">{title}</h2>
+      {subtitle && <p className="mt-2 text-sm text-slate-500">{subtitle}</p>}
     </div>
   )
 }
@@ -104,10 +104,10 @@ function OptionCard({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'w-full rounded-xl border-2 px-4 py-3 text-left text-sm font-medium transition-all',
+        'w-full rounded-lg border-2 px-4 py-3 text-left text-sm font-medium transition-all',
         selected
-          ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-          : 'border-gray-200 bg-white text-gray-700 hover:border-indigo-300 hover:bg-indigo-50/40',
+          ? 'border-brand bg-brand-50 text-brand-dark'
+          : 'border-slate-200 bg-white text-slate-700 hover:border-brand-200 hover:bg-brand-50/40',
         disabled && 'cursor-not-allowed opacity-50',
         className,
       )}
@@ -121,15 +121,15 @@ function ProgressBar({ step, total }: { step: number; total: number }) {
   const pct = Math.round((step / (total - 1)) * 100)
   return (
     <div className="mb-8">
-      <div className="mb-1 flex justify-between text-xs text-gray-400">
+      <div className="mb-1 flex justify-between text-xs text-slate-400">
         <span>
           Step {step + 1} of {total}
         </span>
         <span>{pct}%</span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
         <div
-          className="h-full rounded-full bg-indigo-500 transition-all duration-500"
+          className="h-full rounded-full bg-brand transition-all duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -261,26 +261,26 @@ export function OnboardingPage() {
           </p>
         )}
         {mailboxResult === 'pending' && (
-          <p role="status" className="mb-4 text-sm text-gray-600">Gmail is connected. Inbox import will retry automatically.</p>
+          <p role="status" className="mb-4 text-sm text-slate-600">Gmail is connected. Inbox import will retry automatically.</p>
         )}
         <div className="flex flex-wrap justify-center gap-3">
           {[
             { label: 'Gmail', provider: 'google', connected: mailbox.gmailConnected, available: mailbox.gmailAvailable },
             { label: 'Outlook', provider: 'microsoft', connected: mailbox.outlookConnected, available: mailbox.outlookAvailable },
           ].map(({ label, provider, connected, available }) => connected ? (
-            <span key={provider} className="inline-flex items-center gap-2 rounded-xl border border-green-200 px-4 py-3 text-sm text-green-700">
+            <span key={provider} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-4 py-3 text-sm text-emerald-700">
               <CheckCircle2 size={18} /> {label} connected
             </span>
           ) : available ? (
             <a key={provider} href={BACKEND_URL + 'auth/' + provider + '/connect'}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">
+              className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-3 text-sm font-semibold text-white hover:bg-ink-soft">
               <Mail size={18} /> Connect {label}
             </a>
           ) : (
-            <span key={provider} className="rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-500">{label} unavailable</span>
+            <span key={provider} className="rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-500">{label} unavailable</span>
           ))}
         </div>
-        <p className="mt-4 text-sm text-gray-500">You can also connect a mailbox later in Settings.</p>
+        <p className="mt-4 text-sm text-slate-500">You can also connect a mailbox later in Settings.</p>
       </div>
     )
   }
@@ -296,7 +296,7 @@ export function OnboardingPage() {
 
         <div className="space-y-5">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">
               What's your brokerage?
             </label>
             <Input
@@ -308,7 +308,7 @@ export function OnboardingPage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">
               <MapPin size={14} className="mr-1 inline" />
               Primary market
             </label>
@@ -322,7 +322,7 @@ export function OnboardingPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
+            <label className="mb-2 block text-sm font-medium text-slate-700">
               How many leads do you handle per month?
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -380,8 +380,8 @@ export function OnboardingPage() {
                   className={cn(
                     'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
                     data.leadSources.includes(value)
-                      ? 'border-indigo-500 bg-indigo-500'
-                      : 'border-gray-300 bg-white',
+                      ? 'border-brand bg-brand'
+                      : 'border-slate-300 bg-white',
                   )}
                 >
                   {data.leadSources.includes(value) && (
@@ -403,8 +403,8 @@ export function OnboardingPage() {
                   className={cn(
                     'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
                     data.leadSources.includes('other')
-                      ? 'border-indigo-500 bg-indigo-500'
-                      : 'border-gray-300 bg-white',
+                      ? 'border-brand bg-brand'
+                      : 'border-slate-300 bg-white',
                   )}
                 >
                   {data.leadSources.includes('other') && (
@@ -464,7 +464,7 @@ export function OnboardingPage() {
               >
                 <span className="flex items-center gap-2">
                   {value === 'phone' && (
-                    <Phone size={14} className="shrink-0 text-gray-400" />
+                    <Phone size={14} className="shrink-0 text-slate-400" />
                   )}
                   {label}
                   {value === 'phone' && (
@@ -475,7 +475,7 @@ export function OnboardingPage() {
                 </span>
               </OptionCard>
               {note && value === 'phone' && (
-                <p className="mt-1 px-1 text-xs text-gray-400">{note}</p>
+                <p className="mt-1 px-1 text-xs text-slate-400">{note}</p>
               )}
             </div>
           ))}
@@ -580,9 +580,9 @@ export function OnboardingPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-paper px-4 py-12">
       <div className="w-full max-w-lg">
-        <div className="rounded-2xl bg-white p-8 shadow-xl ring-1 ring-gray-100">
+        <div className="rounded-xl bg-white p-8 shadow-xl ring-1 ring-slate-100">
           <ProgressBar step={step} total={TOTAL_STEPS} />
 
           {step === 0 && renderMailboxStep()}
@@ -603,7 +603,7 @@ export function OnboardingPage() {
               <button
                 type="button"
                 onClick={handleBack}
-                className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
+                className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
               >
                 <ChevronLeft size={16} />
                 Back
@@ -630,7 +630,7 @@ export function OnboardingPage() {
           </div>
         </div>
 
-        <p className="mt-4 text-center text-xs text-gray-400">
+        <p className="mt-4 text-center text-xs text-slate-400">
           You can update these settings anytime in your account settings.
         </p>
       </div>

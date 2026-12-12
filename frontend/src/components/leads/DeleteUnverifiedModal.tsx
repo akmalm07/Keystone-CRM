@@ -14,11 +14,11 @@ export function DeleteUnverifiedModal({ name, onConfirm, onCancel, loading }: {
           <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
             <AlertTriangle className="w-4 h-4 text-red-600" />
           </div>
-          <h3 className="text-base font-semibold text-[#0f172a]">Permanently Delete Lead</h3>
+          <h3 className="text-base font-semibold text-ink">Permanently Delete Lead</h3>
         </div>
         <p className="text-sm text-[#475569] mb-1">
           Are you sure you want to permanently delete{' '}
-          <span className="font-medium text-[#0f172a]">{name}</span>?
+          <span className="font-medium text-ink">{name}</span>?
         </p>
         <p className="text-xs text-red-600 font-medium mb-1">This action cannot be undone.</p>
         <p className="text-xs text-[#94a3b8] mb-6">

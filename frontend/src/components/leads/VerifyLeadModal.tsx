@@ -115,9 +115,9 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
               <ShieldAlert className="w-4 h-4 text-amber-600" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-[#0f172a]">Verify Lead</h3>
+              <h3 className="text-base font-semibold text-ink">Verify Lead</h3>
               <p className="text-xs text-[#94a3b8] mt-0.5">
-                Review and activate <span className="font-medium text-[#0f172a]">{lead.name}</span>
+                Review and activate <span className="font-medium text-ink">{lead.name}</span>
               </p>
             </div>
           </div>
@@ -158,7 +158,7 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
               <div className="flex gap-2 mb-4">
                 {(['ai', 'manual', 'none'] as MessageMode[]).map((m) => (
                   <button key={m} type="button" onClick={() => { setMessageMode(m); setErrors({}) }}
-                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors ${messageMode === m ? 'bg-[#4f46e5] text-white border-[#4f46e5]' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors ${messageMode === m ? 'bg-ink text-white border-ink' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
                     {m === 'ai'     && <><Sparkles className="w-4 h-4" />AI</>}
                     {m === 'manual' && <><MessageSquare className="w-4 h-4" />Manual</>}
                     {m === 'none'   && <><BellOff className="w-4 h-4" />None</>}
@@ -167,9 +167,9 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
               </div>
 
               {messageMode === 'ai' && (
-                <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-3 flex items-start gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-500 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-indigo-800">The AI will craft a personalized opening message based on the lead's name, source, and any available context. It will be sent immediately via the best available channel.</p>
+                <div className="bg-brand-50 border border-brand-200 rounded-lg px-4 py-3 flex items-start gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-brand flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-brand-dark">The AI will craft a personalized opening message based on the lead's name, source, and any available context. It will be sent immediately via the best available channel.</p>
                 </div>
               )}
 
@@ -193,12 +193,12 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
                         <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
                           <MessageSquare className="w-3 h-3 text-emerald-600" />
                         </div>
-                        <span className="text-xs font-semibold text-[#0f172a] uppercase tracking-wide">SMS Message</span>
+                        <span className="text-xs font-semibold text-ink uppercase tracking-wide">SMS Message</span>
                         <span className="text-xs text-[#94a3b8]">— sent to {fullLead?.phone}</span>
                       </div>
                       <textarea value={smsMessage} onChange={(e) => { setSmsMessage(e.target.value); setErrors((p) => ({ ...p, smsMessage: undefined })) }}
                         rows={4} placeholder={`Hi ${firstName}! This is [Your Name] from [Brokerage]. I'd love to connect about your real estate needs — do you have a few minutes to chat?`}
-                        className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.smsMessage ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`}
+                        className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.smsMessage ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}
                         style={{ minHeight: '100px' }} />
                       {errors.smsMessage && <p className="text-xs text-red-600 mt-1">{errors.smsMessage}</p>}
                     </div>
@@ -207,24 +207,24 @@ export function VerifyLeadModal({ lead, onClose, onSuccess }: {
                   {hasEmail && (
                     <div className="border border-[#e5e7eb] rounded-xl p-4 space-y-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <MessageSquare className="w-3 h-3 text-blue-600" />
+                        <div className="w-5 h-5 rounded-full bg-navy-50 flex items-center justify-center flex-shrink-0">
+                          <MessageSquare className="w-3 h-3 text-navy" />
                         </div>
-                        <span className="text-xs font-semibold text-[#0f172a] uppercase tracking-wide">Email Message</span>
+                        <span className="text-xs font-semibold text-ink uppercase tracking-wide">Email Message</span>
                         <span className="text-xs text-[#94a3b8]">— sent to {fullLead?.email}</span>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#475569] mb-1.5">Subject <span className="text-red-500">*</span></label>
                         <input type="text" value={emailSubject} onChange={(e) => { setEmailSubject(e.target.value); setErrors((p) => ({ ...p, emailSubject: undefined })) }}
                           placeholder="e.g. Following up on your real estate inquiry"
-                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.emailSubject ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`} />
+                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.emailSubject ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
                         {errors.emailSubject && <p className="text-xs text-red-600 mt-1">{errors.emailSubject}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#475569] mb-1.5">Body <span className="text-red-500">*</span></label>
                         <textarea value={emailBody} onChange={(e) => { setEmailBody(e.target.value); setErrors((p) => ({ ...p, emailBody: undefined })) }}
                           rows={5} placeholder={`Hi ${firstName},\n\nI came across your inquiry and would love to help with your real estate needs. When would be a good time to connect?\n\nBest,\n[Your Name]`}
-                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.emailBody ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-[#4f46e5]'}`}
+                          className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.emailBody ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}
                           style={{ minHeight: '140px' }} />
                         {errors.emailBody && <p className="text-xs text-red-600 mt-1">{errors.emailBody}</p>}
                       </div>

@@ -195,7 +195,7 @@ export function LeadsPage() {
       {/* Toast */}
       {toast && (
         <div className={`fixed bottom-6 right-6 z-50 text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 max-w-sm ${
-          toast.type === 'warning' ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-[#0f172a] text-white'
+          toast.type === 'warning' ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-ink text-white'
         }`}>
           {toast.type === 'warning'
             ? <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
@@ -208,7 +208,7 @@ export function LeadsPage() {
         {/* Page header */}
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-[#0f172a]">Leads</h2>
+            <h2 className="text-lg font-semibold text-ink">Leads</h2>
             <p className="text-sm text-[#94a3b8] mt-0.5">{filtered.length} of {leads.length} leads</p>
           </div>
           <Button variant="primary" icon={<UserPlus className="w-4 h-4" />} onClick={openAdd}>Refer Lead</Button>
@@ -241,13 +241,13 @@ export function LeadsPage() {
                 <button key={s[0]} onClick={() => setStatusFilter(s[1])}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize ${
                     statusFilter === s[1]
-                      ? s[0] === 'unverified' ? 'bg-amber-500 text-white' : 'bg-[#4f46e5] text-white'
-                      : s[0] === 'unverified' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-[#f9fafb] text-[#475569] hover:bg-[#eef2ff] hover:text-[#4f46e5]'
+                      ? s[0] === 'unverified' ? 'bg-brand text-white' : 'bg-ink text-white'
+                      : s[0] === 'unverified' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-[#f9fafb] text-[#475569] hover:bg-brand-50 hover:text-brand-dark'
                   }`}>
                   {s[0] === 'all' ? 'All' : s[0].replace('_', ' ')}
                   {s[0] === 'unverified' && unverifiedCount > 0 && (
                     <span className={`ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full text-xs font-bold ${
-                      statusFilter === 'unverified' ? 'bg-white text-amber-600' : 'bg-amber-500 text-white'
+                      statusFilter === 'unverified' ? 'bg-white text-brand-dark' : 'bg-brand text-white'
                     }`}>{unverifiedCount}</span>
                   )}
                 </button>
@@ -290,13 +290,13 @@ export function LeadsPage() {
                     >
                       {/* Name */}
                       <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isUnverified ? 'bg-amber-100' : 'bg-[#eef2ff]'}`}>
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isUnverified ? 'bg-amber-100' : 'bg-brand-50'}`}>
                           {isUnverified
                             ? <ShieldAlert className="w-4 h-4 text-amber-600" />
-                            : <span className="text-xs font-semibold text-[#4f46e5]">{getInitials(lead.name)}</span>}
+                            : <span className="text-xs font-semibold text-brand-dark">{getInitials(lead.name)}</span>}
                         </div>
                         <div className="min-w-0 flex items-center gap-2">
-                          <p className="text-sm font-medium text-[#0f172a] truncate">
+                          <p className="text-sm font-medium text-ink truncate">
                             <HighlightedText text={lead.name} query={search} />
                           </p>
                           {isReady && <LeadReadyIndicator lead={lead} />}
@@ -315,7 +315,7 @@ export function LeadsPage() {
                       </div>
 
                       {/* Property */}
-                      <div className="hidden sm:block text-sm text-[#0f172a]">
+                      <div className="hidden sm:block text-sm text-ink">
                         {interestedProperty
                           ? <HighlightedText text={interestedProperty.address} query={search} />
                           : 'N/A'}
@@ -326,7 +326,7 @@ export function LeadsPage() {
                         {isUnverified ? (
                           <>
                             <button onClick={() => setVerifyTarget(lead)}
-                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors whitespace-nowrap">
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand text-white hover:bg-brand-dark transition-colors whitespace-nowrap">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Verify
                             </button>
                             <button onClick={() => setDeleteUnverifiedTarget(lead)}

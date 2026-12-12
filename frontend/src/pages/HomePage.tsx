@@ -7,7 +7,7 @@ const PropertyMap = lazy(() => import('../components/public/PropertyMap').then(m
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#172033]">
+    <div className="min-h-screen bg-paper text-ink">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
         <PublicBrand />
         <Link to="/login" className={publicSecondary}>Sign in</Link>
@@ -19,14 +19,14 @@ export default function HomePage() {
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#f7f8f6]/95 via-[#f7f8f6]/90 to-[#f7f8f6]/55 sm:via-[#f7f8f6]/80 sm:to-[#f7f8f6]/10" aria-hidden="true" />
           <div className="mx-auto max-w-7xl px-6 pb-14 pt-12 lg:px-8 lg:pb-20 lg:pt-20">
             <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#c77c26]" aria-hidden="true" /> Built for working agents
+              <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" /> Built for working agents
             </p>
             <h1 className="max-w-2xl text-5xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">
               Keep every opportunity moving.
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">Keystone brings leads, conversations, and property context into one focused workspace—so follow-up stays personal and nothing falls through the cracks.</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/demo" className={publicPrimary}>Try the interactive demo <ArrowRight size={16} className="text-[#f2b563]" aria-hidden="true" /></Link>
+              <Link to="/demo" className={publicPrimary}>Try the interactive demo <ArrowRight size={16} className="text-brand-light" aria-hidden="true" /></Link>
               <Link to="/login?mode=signup" className={publicSecondary}>Create an account</Link>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-600">
@@ -74,26 +74,26 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="bg-[#17283b] text-white" aria-labelledby="context-title">
+        <section className="bg-navy text-white" aria-labelledby="context-title">
           <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:grid-cols-2 lg:items-center lg:gap-20 lg:px-8 lg:py-24">
             <div>
               <h2 id="context-title" className="max-w-xl text-4xl font-semibold leading-[1.06] tracking-[-.04em] sm:text-5xl">Replies grounded in what you share.</h2>
               <p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">Keystone uses the details you provide about yourself, your leads, and your properties, along with the conversation, to help prepare a more personal reply.</p>
               <p className="mt-4 max-w-lg leading-7 text-slate-300">You stay in control: review, edit, or dismiss the AI draft before sending.</p>
-              <Link to="/demo" className="mt-7 inline-flex items-center gap-2 font-semibold text-[#f2b563] underline underline-offset-4">See it in the demo <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link to="/demo" className="mt-7 inline-flex items-center gap-2 font-semibold text-brand-light underline underline-offset-4">See it in the demo <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
-            <div className="rounded-xl bg-white p-6 text-[#172033] shadow-lg sm:p-8">
+            <div className="rounded-xl bg-white p-6 text-ink shadow-lg sm:p-8">
               <p className="text-sm font-semibold text-slate-500">An example conversation</p>
               <p className="mt-4 text-lg font-medium leading-7">“Is the home on Oak Street still available? Could we see it this weekend?”</p>
               <div className="mt-6 border-t border-slate-200 pt-5">
-                <p className="text-sm font-semibold text-[#9a5a19]">Information you’ve provided</p>
+                <p className="text-sm font-semibold text-brand-dark">Information you’ve provided</p>
                 <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
                   <li>Your name and brokerage: Alex Morgan, Oak Realty</li>
                   <li>Your note: the buyer is looking for a home with a garden</li>
                   <li>Listing details and conversation history</li>
                 </ul>
               </div>
-              <div className="mt-5 rounded-lg bg-[#f7f8fa] p-4">
+              <div className="mt-5 rounded-lg bg-paper p-4">
                 <p className="text-sm font-semibold">A draft, ready for your review</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">“Thanks for asking about the Oak Street home! I’d be happy to help arrange a showing so you can see the garden. What time this weekend works for you?<br /><br />Alex Morgan<br />Oak Realty”</p>
               </div>

@@ -35,13 +35,13 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 w-64 bg-[#14253a] border-r border-[#263d54] flex flex-col transition-transform duration-200 ease-in-out',
+        'fixed inset-y-0 left-0 z-30 w-64 bg-ink border-r border-navy-line flex flex-col transition-transform duration-200 ease-in-out',
         'lg:relative lg:translate-x-0 lg:z-auto',
         open ? 'translate-x-0' : '-translate-x-full'
       )}
     >
       {/* Logo */}
-      <div className="flex items-center justify-between h-16 px-5 border-b border-[#263d54] flex-shrink-0">
+      <div className="flex items-center justify-between h-16 px-5 border-b border-navy-line flex-shrink-0">
         <div className="flex items-center gap-2">
           <KeystoneMark className="h-8 w-8 ring-1 ring-inset ring-white/20 rounded-lg" />
           <span className="font-semibold text-white text-sm tracking-tight">Keystone CRM</span>
@@ -101,10 +101,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       </nav>
 
       {/* User footer */}
-      <div className="px-3 py-3 border-t border-[#263d54] flex-shrink-0">
+      <div className="px-3 py-3 border-t border-navy-line flex-shrink-0">
         <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/5 cursor-pointer group">
-          <div className="w-7 h-7 rounded-full bg-[#e7edf2] flex items-center justify-center flex-shrink-0">
-            <span className="text-[#20384f] text-xs font-semibold">AJ</span>
+          <div className="w-7 h-7 rounded-full bg-navy-50 flex items-center justify-center flex-shrink-0">
+            <span className="text-navy-700 text-xs font-semibold">AJ</span>
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-white truncate">{user?.name}</p>

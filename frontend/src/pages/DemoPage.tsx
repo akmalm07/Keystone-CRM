@@ -220,7 +220,7 @@ export default function DemoPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#172033]">
+    <div className="min-h-screen bg-paper text-ink">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
         <PublicBrand />
         <Link to="/login?mode=signup" className={publicSecondary}>Create an account <ArrowRight size={15} aria-hidden="true" /></Link>
@@ -300,7 +300,7 @@ export default function DemoPage() {
             </section>
             <section className="demo-panel demo-agent" aria-labelledby="demo-agent-title" inert={cinematic} aria-hidden={cinematic || undefined}>
               <div className="demo-panel-header">
-                <House size={18} className="text-indigo-700" aria-hidden="true" />
+                <House size={18} className="text-brand-dark" aria-hidden="true" />
                 <div><h2 id="demo-agent-title" className="font-semibold">Agent workspace</h2><p className="text-xs text-slate-600">Alex · SMS inbox</p></div>
                 <span className={`demo-mode ${step === 'manual' ? 'demo-mode-manual' : ''}`}>{step === 'manual' ? 'Manual mode' : 'Demo autopilot'}</span>
               </div>
