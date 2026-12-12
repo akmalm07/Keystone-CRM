@@ -1,0 +1,24 @@
+project_id   = "your-google-project-id"
+region       = "us-central1"
+service_name = "keystone-cloud"
+
+secret_versions = {
+  DATABASE_URL          = { secret_id = "keystone-database-url", version = "1" }
+  JWT_SECRET            = { secret_id = "keystone-jwt-secret", version = "1" }
+  PASSWORD_RESET_SECRET = { secret_id = "keystone-password-reset-secret", version = "1" }
+  # TELNYX_API_KEY        = { secret_id = "keystone-telnyx-api-key", version = "1" }
+  # GOOGLE_CLIENT_SECRET = { secret_id = "keystone-google-client-secret", version = "1" }
+}
+
+# migration_database_secret = { secret_id = "keystone-migration-database-url", version = "1" }
+# telnyx_messaging_profile_id = "00000000-0000-0000-0000-000000000000"
+
+app_environment = {
+  TRUST_PROXY_HOPS = "1"
+  # TELNYX_PHONE_NUMBER = "+12125550123"
+  # TELNYX_PUBLIC_KEY   = "your-telnyx-account-signing-public-key"
+  # TELNYX_FROM_EMAIL   = "crm@example.com"
+  # SMS_OWNER_EMAIL     = "agent@example.com"
+  # GOOGLE_CLIENT_ID    = "your-client-id.apps.googleusercontent.com"
+  # GOOGLE_SCOPES       = "openid,email,profile,https://www.googleapis.com/auth/gmail.readonly,https://www.googleapis.com/auth/gmail.send,https://www.googleapis.com/auth/gmail.modify"
+}

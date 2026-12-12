@@ -129,38 +129,22 @@ backend/    Express API, integrations, AI helpers, and database routes
 
 ## Deploy to Google Cloud Run
 
-The root Dockerfile builds a single image containing the React app and Express API. Cloud Run supplies `PORT`. Use `/readyz` as the startup probe. It checks database connectivity and migration history. Use `/healthz` for process liveness. [Cloud Run health checks](https://docs.cloud.google.com/run/docs/configuring/healthchecks)
+Terraform builds and pushes the Docker image, runs PostgreSQL migrations as a Cloud Run job, and deploys Keystone with a `/readyz` startup probe. It also configures an authenticated Gmail Pub/Sub subscription and Cloud Scheduler jobs. [Cloud Run health checks](https://docs.cloud.google.com/run/docs/configuring/healthchecks)
 
-### Prerequisites
+Run Terraform 1.9+, the Google Cloud CLI, and Node.js 22+ from this branch. Use a billing-enabled project and configure [Google credentials](infra/README.md). The deployment identity needs permission to manage Cloud Run, Cloud Build, Artifact Registry, the build staging bucket, Secret Manager IAM, and the Google resources listed in the shared guide. Authenticate the Cloud CLI and Terraform as the deployment identity. [Cloud Build service accounts](https://docs.cloud.google.com/build/docs/securing-builds/configure-user-specified-service-accounts)
 
-- A Google Cloud project with billing, Cloud Build, Artifact Registry, Cloud Run and Secret Manager enabled, plus a Docker-format Artifact Registry repository.
-- A PostgreSQL database reachable over TLS from Cloud Run. For Neon, use a direct connection for migrations and a pooled connection for the service. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
-- A database backup and a verified migration on a staging copy. Set `DATABASE_URL` to the migration connection and run `npm run db:migrate --prefix backend` before deploying. The migrator checks the application tables and columns, serializes concurrent runs, and rolls back on error.
-- Secret Manager secrets named `keystone-database-url`, `keystone-jwt-secret`, and `keystone-password-reset-secret`. Use independent signing secrets of at least 32 characters. Grant the service identity access to those secrets and use a database role limited to runtime operations for the service.
-- An exact HTTPS origin for the frontend and API. Configure `TRUST_PROXY_HOPS` after verifying the proxy chain. The app rate limit is per instance. Use an edge rate limit when running multiple public instances.
+1. Use an existing PostgreSQL database reachable over TLS. Seed a staging database or take a backup before applying against production. If using Neon, use its pooled URL for the runtime and direct URL for migrations. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
+2. Create Secret Manager versions in this project for `DATABASE_URL`, `JWT_SECRET`, and `PASSWORD_RESET_SECRET`. Use independent signing secrets of at least 32 characters. If the runtime database login has restricted privileges, provide a separate `migration_database_secret` for the schema owner on the same database. Terraform grants each service identity access to its own secret references.
+3. Copy [the Terraform example](infra/cloud-run/terraform.tfvars.example) to `infra/cloud-run/terraform.tfvars`. Specify your project, numbered secret versions, and any optional integration settings. Terraform uses Cloud Run's deterministic hostname unless you provide an already routed custom HTTPS origin. Use separate configuration and state for staging and production. [Cloud Run service URLs](https://docs.cloud.google.com/run/docs/triggering/https-request)
 
-### Build and deploy
-
-Fetch the deployment branch and run these commands from the repository root in PowerShell. Deploy to a staging service first with its own database and provider accounts. Use the existing public origin for an existing service. An eligible new service can use a deterministic URL. [Cloud Run service URLs](https://docs.cloud.google.com/run/docs/triggering/https-request)
-
-```powershell
-git fetch origin
+```sh
 git switch deply/gcloud
-
-$ProjectId = 'YOUR_PROJECT_ID'
-$Region = 'us-central1'
-$Repository = 'YOUR_DOCKER_REPOSITORY'
-$Service = 'keystone-crm'
-$Url = 'https://YOUR-EXACT-SERVICE-ORIGIN'
-$Tag = git rev-parse --short HEAD
-$Image = "${Region}-docker.pkg.dev/${ProjectId}/${Repository}/${Service}:$Tag"
-
-gcloud builds submit --project $ProjectId --tag $Image .
-if ($LASTEXITCODE -ne 0) { throw 'Cloud Build failed.' }
-gcloud run deploy $Service --project $ProjectId --region $Region --image $Image --allow-unauthenticated --update-env-vars "FRONTEND_URL=$Url,APP_BASE_URL=$Url,BASE_URL=$Url,ALLOW_LOCAL_HTTP=false,AUTOMATIC_OUTREACH=false" --update-secrets 'DATABASE_URL=keystone-database-url:latest,JWT_SECRET=keystone-jwt-secret:latest,PASSWORD_RESET_SECRET=keystone-password-reset-secret:latest' --startup-probe 'httpGet.path=/readyz,httpGet.port=8080,timeoutSeconds=8,periodSeconds=10,failureThreshold=6'
+terraform -chdir=infra/cloud-run init
+terraform -chdir=infra/cloud-run plan
+terraform -chdir=infra/cloud-run apply
 ```
 
-Check `/readyz`, then test signup, login, onboarding, a nested route refresh, and lead and property edits on staging. Verify a complete inbound and outbound workflow for each integration you plan to enable. Keep the previous revision available for rollback.
+Check `/readyz` at the `app_url` output. Verify signup, login, onboarding, a nested route refresh, and a lead edit on staging. For Gmail or Telnyx, do one real delivery in each direction using staging accounts. Reference a new numbered secret version in Terraform when rotating a credential.
 
 ## Optional integrations
 
@@ -171,14 +155,13 @@ For Zapier, set `ZAPIER_LEAD_OWNER_EMAIL` to the verified Keystone account that 
 3. Map `deliveryId` to a stable source event or message ID as a string. Map `email` or an E.164 `phone` such as `+12125550123`. Optional fields are `name`, `address` (street line), and `message`.
 4. Test the Zap with a test lead. Keystone returns 201 for a new import or 200 for a repeated delivery ID. The lead is marked unverified with AI sending disabled. A matching street address attaches the lead to an existing property in the same account.
 
-The service can start without provider credentials, but the associated features will not work until configured. Add credentials with Secret Manager and non-secret values as Cloud Run environment variables; do not commit them. Use `--update-secrets` and `--update-env-vars` to avoid replacing the existing configuration.
+Set non-secret provider settings in `app_environment` and reference provider credentials by ID and version in `secret_versions`.
 
-- AI drafts and the interactive demo: `OPENAI_API_KEY`. The public demo sends the sample buyer message and fictional listing notes to OpenAI. It uses a per-instance request cap and never delivers a real email or books a real appointment.
-- Google sign-in/Gmail: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SCOPES`, `GOOGLE_REDIRECT_URI` (the service URL followed by `/auth/google/callback`), and, for Gmail watch, `GMAIL_TOPIC`. Configure the matching OAuth consent screen and redirect URI in Google Cloud. Gmail push additionally uses `PUB_SUB_AUDIENCE` and `GOOGLE_PUB_SUB_AUTH_SERVICE_ACCOUNT`; scheduler endpoints use `SCHEDULER_URL` and `SCHEDULER_AUTH_SERVICE_ACCOUNT`. Configure the corresponding authenticated Pub/Sub and scheduler resources before enabling them.
-- SMS: assign the deployment’s number to one verified account with `SMS_OWNER_EMAIL`. Configure outbound Telnyx with `TELNYX_API_KEY` and `TELNYX_PHONE_NUMBER`. Inbound Twilio at `/webhook/sms` requires `TWILIO_INBOUND_NUMBER`, `TWILIO_AUTH_TOKEN`, and `BASE_URL`. Test both providers and confirm replies reach the correct account.
-- Password reset and password-change emails use `TELNYX_API_KEY` and `TELNYX_FROM_EMAIL`. Store the API key in Secret Manager, use an address on a sending domain verified in Telnyx, and verify delivery to a staging inbox. [Telnyx Email setup](https://support.telnyx.com/en/articles/15853622-getting-started-with-telnyx-email)
-- Use `SCHEDULER_URL` and `SCHEDULER_AUTH_SERVICE_ACCOUNT` for Scheduler OIDC. Schedule `POST /schaduler/purge/daily` to finish scheduled deletions and `GET /schaduler/gmail-watch-reset/daily` if using Gmail ingestion. Property deletion preserves linked leads.
-- Outlook is disabled. Automatic outreach is off by default. Enable `AUTOMATIC_OUTREACH=true` only after testing inbox routing, opt-outs, delivery, and scheduler behavior on staging.
+- AI drafts and the public demo use `OPENAI_API_KEY`. The demo uses fictional listing notes and never delivers an email or books an appointment.
+- Google sign-in and Gmail use an OAuth client in the Terraform project. Follow the [Google setup](infra/README.md).
+- For inbound and outbound SMS, follow the [Telnyx profile and signing key setup](infra/README.md#telnyx-sms).
+- Password emails use `TELNYX_API_KEY` and `TELNYX_FROM_EMAIL` from a verified Telnyx sending domain. [Telnyx Email setup](https://support.telnyx.com/en/articles/15853622-getting-started-with-telnyx-email)
+- Automatic outreach is off by default. Set `automatic_outreach = true` after testing inbox routing, opt-outs, and scheduled follow-ups in staging.
 
 For Gmail ingestion, monitor failed notifications and expired history cursors. Recovery from an expired cursor requires a mailbox resync before resuming processing.
 

@@ -12,3 +12,9 @@ output
 .playwright-cli
 no-distractions
 *.log
+infra/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
