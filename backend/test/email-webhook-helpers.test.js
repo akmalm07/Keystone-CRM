@@ -21,6 +21,8 @@ mock.module('../db/schema.js', {
     properties: {},
     leads: {},
     conversations: {},
+    leadTasks: {},
+    userOnboarding: {},
   },
 });
 
@@ -81,7 +83,6 @@ mock.module('../src/email-helpers.js', {
 
 const {
   extractPlainText,
-  isLead,
   matchProperty,
   checkEmails,
   checkDuplicates,
@@ -148,38 +149,6 @@ describe('extractPlainText', () => {
       ],
     };
     assert.equal(extractPlainText(payload), 'Nested plain text');
-  });
-});
-
-/*
-|--------------------------------------------------------------------------
-| isLead
-|--------------------------------------------------------------------------
-*/
-
-describe('isLead', () => {
-  it('returns true for emails from zillow.com', () => {
-    assert.equal(isLead('noreply@zillow.com', 'some body'), true);
-  });
-
-  it('returns true for emails from realtor.com', () => {
-    assert.equal(isLead('leads@realtor.com', 'some body'), true);
-  });
-
-  it('returns true when body contains lead keywords', () => {
-    assert.equal(isLead('someone@gmail.com', 'You have a new lead interested in your listing'), true);
-  });
-
-  it('returns true for "buyer lead" keyword', () => {
-    assert.equal(isLead('someone@gmail.com', 'This is a buyer lead notification'), true);
-  });
-
-  it('returns false for unrelated emails', () => {
-    assert.equal(isLead('newsletter@example.com', 'Check out our weekly deals!'), false);
-  });
-
-  it('is case-insensitive for sender domain', () => {
-    assert.equal(isLead('noreply@ZILLOW.COM', 'body'), true);
   });
 });
 

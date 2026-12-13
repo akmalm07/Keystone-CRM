@@ -299,6 +299,14 @@ export const leads = pgTable('leads', {
   sourceId: text('source_id'),
   zapierDeliveryId: text('zapier_delivery_id'),
 
+  // How email intake decided this was a lead: triage verdict, reasons, whether
+  // the AI classifier ran and what it said, intent, and the contact
+  // preference read from the inquiry ({ prefers, avoids, optOut }).
+  detection: jsonb('detection'),
+
+  // The last first-touch channel decision: { channel, code, reason, factors, decidedAt }.
+  outreachDecision: jsonb('outreach_decision'),
+
   // Current lifecycle status of the lead.
   //   active          — normal outreach in progress
   //   ready           — AI flagged the lead as ready to book an appointment
