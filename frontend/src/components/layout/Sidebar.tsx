@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { KeystoneMark } from '../KeystoneMark'
 import { useAuth } from '../../hooks/useAuth'
-import { cn } from '../../lib/utils'
+import { cn, getInitials } from '../../lib/utils'
 
 interface SidebarProps {
   open: boolean
@@ -26,6 +26,9 @@ const navItems = [
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { logout, user } = useAuth()
   const navigate = useNavigate()
+  const nameParts = user?.name?.trim().split(/\s+/) ?? []
+  const avatarName = nameParts.length > 1 ? nameParts[0] + ' ' + nameParts.at(-1) : nameParts[0]
+  const initials = avatarName ? getInitials(avatarName) : '?'
 
   const handleLogout = () => {
     logout()
@@ -104,7 +107,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       <div className="px-3 py-3 border-t border-navy-line flex-shrink-0">
         <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/5 cursor-pointer group">
           <div className="w-7 h-7 rounded-full bg-navy-50 flex items-center justify-center flex-shrink-0">
-            <span className="text-navy-700 text-xs font-semibold">AJ</span>
+            <span className="text-navy-700 text-xs font-semibold">{initials}</span>
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-white truncate">{user?.name}</p>
