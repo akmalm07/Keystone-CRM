@@ -179,6 +179,34 @@ beforeEach(() => {
 */
 
 describe('checkEmails — rejects mail that is not a lead', () => {
+  it('drops a Medium-style digest and a Shein promotion even without mailing-list headers', async () => {
+    const results = await checkEmails([
+      message({ from: 'Medium <digest@medium.com>', subject: 'Stories for this week',
+        body: "Today's highlights: learn how to buy a home. Switch to the Weekly Digest. Unsubscribe here." }),
+      message({ from: 'Deals <promo@shein.com>', subject: 'Your exclusive offer',
+        body: 'Shop now. Please get in touch with our team for sale details. Unsubscribe.' }),
+    ], { agentEmails: [AGENT] });
+    assert.deepEqual(results, []);
+    assert.equal(aiRequests.length, 0);
+  });
+
+  it('suppresses only a matching unverified message when the account has learned its pattern', async () => {
+    const incoming = message({
+      from: 'Lena Fox <lena@fastloans.test>', subject: 'Partnership idea 12',
+      body: 'Hi! We help agents close faster. Please reach out if you want to chat. Cell: 646-555-0177',
+    });
+    const options = { agentEmails: [AGENT], useAi: false };
+    const [review] = await checkEmails([incoming], options);
+    assert.equal(review.askClient, true);
+    const rejectedPatterns = new Set([review.detection.reviewFingerprint.pattern]);
+    const match = message({
+      from: 'Lena Fox <lena@fastloans.test>', subject: 'Partnership idea 13',
+      body: 'Hi! We help agents close faster. Please reach out if you want to chat. Cell: 646-555-0177',
+    });
+    assert.deepEqual(await checkEmails([match], { ...options, rejectedPatterns }), []);
+    assert.equal((await checkEmails([match], options)).length, 1);
+  });
+
   it('drops a newsletter with mailing-list headers, without asking the AI', async () => {
     const results = await checkEmails([message({
       from: 'Brokerage Weekly <news@brokerweekly.test>',

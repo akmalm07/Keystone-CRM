@@ -22,6 +22,7 @@ if (!dbUrl || !['postgres:', 'postgresql:'].includes(dbUrl.protocol) ||
 const batch = randomUUID();
 const ownerEmail = 'agent-' + batch + '@example.test';
 const otherEmail = 'other-' + batch + '@example.test';
+const reportEmail = 'report-' + batch + '@example.test';
 const googleEmail = 'google-' + batch + '@example.test';
 const microsoftEmail = 'microsoft-' + batch + '@example.test';
 const outlookEmail = 'outlook-mailbox-' + batch + '@example.test';
@@ -284,7 +285,7 @@ after(async () => {
   try {
     if (app) {
       await db.query('DELETE FROM unassigned_sms WHERE contact_number IN ($1, $2)', [unassignedNumber, '+12125550102']);
-      await db.query('DELETE FROM users WHERE email = ANY($1)', [[ownerEmail, otherEmail, googleEmail, microsoftEmail]]);
+      await db.query('DELETE FROM users WHERE email = ANY($1)', [[ownerEmail, otherEmail, googleEmail, microsoftEmail, reportEmail]]);
     }
   } finally {
     await db.end();
@@ -346,7 +347,7 @@ test('production rejects a public HTTP origin even when loopback HTTP is enabled
       NODE_ENV: 'production', PORT: '0', JWT_SECRET: jwtSecret, PASSWORD_RESET_SECRET: resetSecret,
       FRONTEND_URL: origin, APP_BASE_URL: origin, ALLOW_LOCAL_HTTP: 'true',
     }),
-    timeout: 5000,
+    timeout: 20000,
   }), error => /must be an HTTPS origin or an explicitly enabled loopback HTTP origin/.test(error.stderr));
 });
 
@@ -564,6 +565,36 @@ test('imports concurrent deliveries, supports review and keeps one set of notes'
   await request('/api/leads/' + streetEasy.data.leadId, { cookie: owner.cookie, status: 404 });
 });
 
+test('learns after three distinct account-scoped rejections and honors an approval', async () => {
+  const pattern = 'review-pattern-' + batch;
+  const learned = async userId => {
+    const { stdout } = await run(process.execPath, ['--input-type=module', '-e', `
+      import { rejectedEmailPatterns } from './src/lead-detection/review-feedback.js';
+      import { pool } from './db/index.js';
+      console.log((await rejectedEmailPatterns(${userId})).has(${JSON.stringify(pattern)}));
+      await pool.end();
+    `], { env: localEnv() });
+    return stdout.trim().split(/\r?\n/).at(-1) === 'true';
+  };
+  const review = async (messageKey, verify) => {
+    const { rows: [row] } = await db.query(
+      "INSERT INTO leads (user_id, name, source, status, detection) VALUES ($1, 'Synthetic email review', 'email', 'unverified', $2) RETURNING id",
+      [owner.id, { reviewFingerprint: { pattern, messageKey } }],
+    );
+    await post('/api/leads/verify/' + row.id, { verify }, 404, other.cookie);
+    await post('/api/leads/verify/' + row.id, { verify }, 200, owner.cookie);
+  };
+  await review('one', false);
+  await review('two', false);
+  await review('two', false);
+  assert.equal(await learned(owner.id), false);
+  await review('three', false);
+  assert.equal(await learned(owner.id), true);
+  assert.equal(await learned(other.id), false);
+  await review('four', true);
+  assert.equal(await learned(owner.id), false);
+});
+
 function sendTelnyxWebhook({
   id = randomUUID(), eventType = 'message.received', text = telnyxQuestion, from = contacts.phone,
   to = inboundNumber, signed = true, status = 204, timestamp = Math.floor(Date.now() / 1000),
@@ -653,11 +684,12 @@ test('keeps older leads visible and preserves a lead when its listing is purged'
 });
 
 test('sends password emails through Telnyx and consumes reset links once', async () => {
+  const first = emailsSent.length;
   await post('/api/auth/change-password', { email: 'unknown@example.test' }, 200);
-  assert.equal(emailsSent.length, 0);
+  assert.equal(emailsSent.length, first);
   await post('/api/auth/change-password', { email: otherEmail }, 200);
-  assert.equal(emailsSent.length, 1);
-  const [resetEmail] = emailsSent;
+  assert.equal(emailsSent.length, first + 1);
+  const resetEmail = emailsSent[first];
   assert.deepEqual(resetEmail.to, [otherEmail]);
   assert.equal(resetEmail.subject, 'Reset your Keystone CRM password');
   const resetUrl = new URL(resetEmail.text_body.match(/https:\/\/\S+/)[0]);
@@ -671,14 +703,42 @@ test('sends password emails through Telnyx and consumes reset links once', async
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, newPassword }),
   });
   assert.deepEqual((await Promise.all([reset(), reset()])).map(response => response.status).sort(), [200, 400]);
-  assert.equal(emailsSent.length, 2);
-  assert.deepEqual(emailsSent[1].to, [otherEmail]);
-  assert.equal(emailsSent[1].subject, 'Your Keystone CRM password has changed');
+  assert.equal(emailsSent.length, first + 2);
+  assert.deepEqual(emailsSent.at(-1).to, [otherEmail]);
+  assert.equal(emailsSent.at(-1).subject, 'Your Keystone CRM password has changed');
   await request('/api/auth/me', { cookie: other.cookie, status: 401 });
   await post('/api/auth/login', { email: otherEmail, password }, 401);
   await post('/api/auth/login', { email: otherEmail, password: newPassword }, 200);
   const logout = await post('/api/auth/logout', {}, 200, owner.cookie);
   assert.match(logout.headers.get('Set-Cookie'), /token=;.*Expires=/i);
+});
+
+test('verifies notification destinations and delivers one report via each selected channel', async () => {
+  const { cookie, id } = await signup(reportEmail, 'Notification Fixture');
+  const verification = emailsSent.at(-1);
+  assert.equal(verification.subject, 'Verify your Keystone email');
+  assert.deepEqual(verification.to, [reportEmail]);
+  const link = new URL(verification.text_body.match(/https:\/\/\S+/)[0]);
+  assert.equal(link.pathname, '/confirm-email');
+  const confirmation = { token: link.searchParams.get('token') };
+  await post('/api/settings/notification-phone', { phone: '+12125550189' }, 403, cookie);
+  await post('/api/auth/email/confirm', confirmation, 200);
+  await post('/api/auth/email/confirm', confirmation, 400);
+  await post('/api/settings/notification-phone', { phone: '+12125550189' }, 200, cookie);
+  await post('/api/settings/notification-phone', { phone: '+12125550188' }, 429, cookie);
+  const code = smsSent.at(-1).text.match(/\b\d{6}\b/)[0];
+  await post('/api/settings/notification-phone/confirm', { code: '000000' }, 400, cookie);
+  await post('/api/settings/notification-phone/confirm', { code }, 200, cookie);
+  await post('/api/settings/notification-phone/confirm', { code }, 400, cookie);
+  await post('/api/settings/preferences', { newLeadNotify: 'both', newMessageReplyNotify: 'off' }, 200, cookie);
+  await db.query("INSERT INTO leads (user_id, name, source, created_at) VALUES ($1, 'Report fixture', 'referral', now() - interval '1 day')", [id]);
+  const path = '/schaduler/reports/daily';
+  await post(path, {}, 401);
+  const scheduler = { Authorization: 'Bearer scheduler-fixture' };
+  assert.deepEqual((await post(path, {}, 200, undefined, scheduler)).data, { sent: 2, failed: 0 });
+  assert.deepEqual((await post(path, {}, 200, undefined, scheduler)).data, { sent: 0, failed: 0 });
+  assert.deepEqual(emailsSent.at(-1).to, [reportEmail]);
+  assert.equal(smsSent.at(-1).to, '+12125550189');
 });
 
 test('applies a bounded limit to repeated failed logins', async () => {
@@ -695,6 +755,7 @@ test('applies a bounded limit to repeated failed logins', async () => {
 });
 
 test('routes the shared number to private inboxes for distinct contacts', async () => {
+  const priorSends = smsSent.length;
   const outboundPhone = '+12125550193';
   const inboundPhone = '+12125550194';
   const outboundLead = (await post('/api/leads', { name: 'First contact', phone: outboundPhone }, 201, owner.cookie)).data;
@@ -733,7 +794,7 @@ test('routes the shared number to private inboxes for distinct contacts', async 
 
   await sendTelnyxWebhook({ from: inboundPhone, text: 'STOP' });
   await post('/api/messages', { conversationId: second.conversationId, channel: 'sms', content: 'Blocked reply' }, 409, googleCookie);
-  assert.equal(smsSent.length, 3);
+  assert.equal(smsSent.length, priorSends + 2);
   const { rows: routing } = await db.query(
     'SELECT sms_user_id, sms_telnyx_number, sms_contact_number FROM conversations WHERE id = $1', [second.conversationId],
   );

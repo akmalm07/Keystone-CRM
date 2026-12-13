@@ -36,6 +36,7 @@ import { detectEmailSource, getEmailHeaders, PLATFORM_DOMAINS } from './lead-det
 import { parseLead }                          from './lead-detection/platform-parsers.js';
 import { extractReferrerName }                from './lead-detection/referral-detector.js';
 import { triageEmail }                        from './lead-detection/triage.js';
+import { reviewFingerprint } from './lead-detection/review-pattern.js';
 import { classifyLeadWithAi, aiAvailable }    from './lead-detection/ai-classifier.js';
 import { detectContactPreference, mergeContactPreference } from './lead-detection/contact-preference.js';
 import {
@@ -147,7 +148,7 @@ function finalSourceFor({ platform, isReferral, ai, leadIsSender }) {
  * @param {boolean}  [options.useAi=true]  - allow AI classification for uncertain emails
  * @returns {Promise<object[]>} detected leads ready for checkDuplicates()
  */
-export async function checkEmails(emails, { agentEmails = [], useAi = true } = {}) {
+export async function checkEmails(emails, { agentEmails = [], useAi = true, rejectedPatterns = new Set() } = {}) {
   const results = [];
   const agents = [...new Set(agentEmails.filter(Boolean).map((a) => a.toLowerCase()))];
   let aiCalls = 0;
@@ -253,6 +254,8 @@ export async function checkEmails(emails, { agentEmails = [], useAi = true } = {
         verdict !== 'lead' ||
         isReferral ||
         shouldMarkUnverified(parseResult.confidence);
+      const fingerprint = reviewFingerprint(email, triage);
+      if (requiresVerification && fingerprint && rejectedPatterns.has(fingerprint.pattern)) continue;
 
       const referredBy = isReferral
         ? (extractReferrerName(effective.body) ?? ai?.referredBy ?? null)
@@ -264,6 +267,7 @@ export async function checkEmails(emails, { agentEmails = [], useAi = true } = {
       );
 
       const detection = {
+        reviewFingerprint: fingerprint,
         verdict,
         triageVerdict: triage.verdict,
         reasons: [...triage.reasons, ...(ai ? ai.reasons.map((r) => `AI: ${r}`) : [])],

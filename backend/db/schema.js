@@ -9,6 +9,7 @@ import {
   jsonb,
   check,
   uniqueIndex,
+  primaryKey,
   numeric,
 } from 'drizzle-orm/pg-core';
 
@@ -101,6 +102,7 @@ export const users = pgTable('users', {
     .notNull(),
 
   phone: text('phone'),
+  notificationPhoneVerifiedAt: timestamp('notification_phone_verified_at', { withTimezone: true }),
 
   // bcrypt hash of the user's password, if null, users authenticated through google
   passwordHash: text('password_hash'),
@@ -677,6 +679,28 @@ export const confirmationCodes = pgTable(
 | since drizzle-orm does not expose a native text[] column builder.
 | Application layer always writes/reads these as string[].
 */
+
+export const notificationPhoneChallenges = pgTable('notification_phone_challenges', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  phone: text('phone').notNull(),
+  codeDigest: text('code_digest').notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  attempts: integer('attempts').notNull().default(0),
+});
+
+export const notificationDeliveries = pgTable('notification_deliveries', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  report: text('report').notNull(),
+  windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+  channel: text('channel').notNull(),
+}, table => [primaryKey({ columns: [table.userId, table.report, table.windowStart, table.channel] })]);
+
+export const emailLeadReviewFeedback = pgTable('email_lead_review_feedback', {
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  pattern: text('pattern').notNull(),
+  messageKey: text('message_key').notNull(),
+  accepted: boolean('accepted').notNull(),
+}, table => [primaryKey({ columns: [table.userId, table.pattern, table.messageKey] })]);
 
 export const leadParseCorrections = pgTable('lead_parse_corrections', {
   id: serial('id').primaryKey(),

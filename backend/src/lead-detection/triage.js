@@ -199,6 +199,8 @@ export function triageEmail(email, { body, agentEmails = [], platform = null } =
     /^(?:bulk|list|junk)$/i.test(header(headers, 'Precedence').trim());
   const isReply = !forward.isForward && (Boolean(header(headers, 'In-Reply-To')) || /^\s*re\s*:/i.test(subject));
   const noreply = Boolean(original.email && NOREPLY_LOCAL.test(original.email.split('@')[0]));
+  const digest = /\b(?:today.s highlights|switch to the weekly digest|control your recommendations)\b/i.test(text);
+  const retailPromo = /\b(?:shein\.com|shop now|exclusive offer|promo code)\b/i.test(text + '\n' + effective.from);
 
   // The agent's own mail is never a lead, unless it forwards one.
   if (fromAgent && !(forward.isForward && forward.from)) {
@@ -226,6 +228,10 @@ export function triageEmail(email, { body, agentEmails = [], platform = null } =
     if (leadSubject || labeledContact || inquiry.matched.includes('lead-language')) return result('lead', reasons);
     if (noise.total > 0 || bulk) return result('not_lead', [...reasons, 'platform notification without lead details']);
     return result('uncertain', reasons);
+  }
+
+  if (!formShaped && !leadSubject && noise.matched.includes('unsubscribe') && (digest || retailPromo)) {
+    return result('not_lead', [...reasons, 'newsletter or retail promotion']);
   }
 
   if (isReferral && !bulk) return result('lead', reasons);

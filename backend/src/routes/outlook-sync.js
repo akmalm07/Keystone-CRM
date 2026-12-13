@@ -6,6 +6,7 @@ import { checkForLeadAndReply } from '../email-helpers.js';
 import { requireScheduler } from '../middleware/requireScheduler.js';
 import { graphRequest, microsoftAvailable, refreshOutlook } from '../outlook.js';
 import { checkDuplicates, checkEmails, sendInitialMessages } from '../pubsub-webhook-helpers.js';
+import { rejectedEmailPatterns } from '../lead-detection/review-feedback.js';
 
 const router = Router();
 
@@ -17,6 +18,8 @@ function normalizeMessage(message) {
     { name: 'In-Reply-To', value: message.internetMessageHeaders?.find(
       header => header.name.toLowerCase() === 'in-reply-to',
     )?.value || null },
+    ...(message.internetMessageHeaders ?? []).filter(header =>
+      ['list-id', 'list-unsubscribe', 'precedence', 'auto-submitted'].includes(header.name?.toLowerCase())),
   ];
   const content = message.body?.content ?? '';
   const bodyText = message.body?.contentType?.toLowerCase() === 'html' ? content.replace(/<[^>]+>/g, ' ') : content;
@@ -56,7 +59,9 @@ async function syncAccount(id) {
     const incoming = page.value.filter(message => message.id && !message['@removed'] &&
       Date.parse(message.receivedDateTime) >= account.createdAt.getTime()).map(normalizeMessage);
     const mailboxEmail = account.mailboxEmail ?? user.email;
-    const parsed = await checkEmails(incoming, { agentEmails: [mailboxEmail, user.email] });
+    const parsed = await checkEmails(incoming, {
+      agentEmails: [mailboxEmail, user.email], rejectedPatterns: await rejectedEmailPatterns(user.id),
+    });
     const candidates = await checkDuplicates(parsed, user);
     const imported = [];
     for (const { parsedLead, propertyId } of candidates) {

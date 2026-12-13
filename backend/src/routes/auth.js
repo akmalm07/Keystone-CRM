@@ -36,6 +36,14 @@ function safeUser(user) {
   return rest;
 }
 
+async function sendVerification(user) {
+  const token = jwt.sign({ userId: user.id, email: user.email, version: user.sessionVersion, purpose: 'email_confirmation' },
+    PASSWORD_RESET_SECRET, { expiresIn: '1h' });
+  const link = APP_BASE_URL + '/confirm-email?token=' + token;
+  await sendEmail(user.email, 'Verify your Keystone email', `<p><a href="${link}">Verify your email</a></p><p>This link expires in one hour.</p>`,
+    'Verify your Keystone email within one hour: ' + link);
+}
+
 // POST /api/auth/signup
 router.post('/signup', async (req, res) => {
   try {
@@ -55,6 +63,9 @@ router.post('/signup', async (req, res) => {
 
     const token = createToken(newUser.id, newUser.sessionVersion);
     res.cookie('token', token, cookieJson);
+    if (passwordEmailConfigured) {
+      await sendVerification(newUser).catch(error => console.error('Signup verification email failed:', error.name));
+    }
     return res.status(201).json({ user: safeUser(newUser) });
   } catch (err) {
     console.error('POST /api/auth/signup error:', err);
@@ -101,6 +112,33 @@ router.get('/me', requireAuth, (req, res) => res.json({ user: safeUser(req.user)
 router.get('/session', async (req, res) => {
   const user = await sessionUser(req.cookies.token);
   return res.json({ user: user ? safeUser(user) : null });
+});
+
+router.post('/email/verification', requireAuth, async (req, res) => {
+  if (req.user.emailConfirmed) return res.json({ verified: true });
+  if (!passwordEmailConfigured) return res.status(503).json({ error: 'Verification email is unavailable.' });
+  try {
+    await sendVerification(req.user);
+    return res.json({ sent: true });
+  } catch {
+    return res.status(502).json({ error: 'Could not send the verification email.' });
+  }
+});
+
+router.post('/email/confirm', async (req, res) => {
+  let token;
+  try {
+    token = jwt.verify(req.body?.token, PASSWORD_RESET_SECRET, { algorithms: ['HS256'] });
+    if (token.purpose !== 'email_confirmation') throw new Error('Wrong token purpose');
+  } catch {
+    return res.status(400).json({ error: 'Invalid or expired verification link.' });
+  }
+  const [confirmed] = await db.update(users).set({ emailConfirmed: true }).where(and(
+    eq(users.id, token.userId), eq(users.email, token.email), eq(users.sessionVersion, token.version),
+    eq(users.emailConfirmed, false),
+  )).returning({ id: users.id });
+  if (!confirmed) return res.status(400).json({ error: 'Verification link is expired or already used.' });
+  return res.json({ verified: true });
 });
 
 // POST /api/auth/change-password  (request reset link)

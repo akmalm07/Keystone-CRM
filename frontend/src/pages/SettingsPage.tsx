@@ -54,10 +54,10 @@ function IntegrationCard({ icon, title, description, connected, provider, availa
   )
 }
 
-const options: ContactType[] = ['off', 'email', 'sms']
+const options: ContactType[] = ['off', 'email', 'sms', 'both']
 
 export function SettingsPage() {
-  const { logout, user } = useAuth()
+  const { logout, user, refreshUser } = useAuth()
   const navigate = useNavigate()
   const [mailbox, setMailbox] = useState({ gmailConnected: null, outlookConnected: null, gmailAvailable: false, outlookAvailable: false })
   const mailboxResult = new URLSearchParams(window.location.search).get('mailbox')
@@ -65,6 +65,34 @@ export function SettingsPage() {
   const [saved, setSaved] = useState(false)
   const [sentEmail, setSentEmail] = useState(false)
   const [resetError, setResetError] = useState<string | null>(null)
+  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const [notificationStatus, setNotificationStatus] = useState('')
+  const [notificationBusy, setNotificationBusy] = useState(false)
+  const [codeSent, setCodeSent] = useState(false)
+
+  async function notificationAction(path: string, body: object, success: string) {
+    setNotificationBusy(true)
+    setNotificationStatus('')
+    try {
+      const response = await fetch(BACKEND_URL + path, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error)
+      if (path === 'api/settings/notification-phone') setCodeSent(true)
+      if (path.endsWith('/confirm')) {
+        setCodeSent(false)
+        setCode('')
+        await refreshUser()
+      }
+      setNotificationStatus(success)
+    } catch (error) {
+      setNotificationStatus(error instanceof Error ? error.message : 'Could not complete the request.')
+    } finally {
+      setNotificationBusy(false)
+    }
+  }
 
   const initials = user?.name.trim()
     .split(/\s+/)
@@ -220,19 +248,45 @@ export function SettingsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          {!user?.emailConfirmed && <Button disabled={notificationBusy}
+            onClick={() => void notificationAction('api/auth/email/verification', {}, 'Check your inbox for a verification link.')}>
+            Send verification email
+          </Button>}
+          {user?.notificationPhoneVerifiedAt && <p className="text-sm">Verified SMS number: {user.phone}</p>}
+          {user?.emailConfirmed && (
+            <div className="space-y-2">
+              <label className="block text-sm" htmlFor="notification-phone">SMS notification number</label>
+              <input className="rounded border px-2 py-1" id="notification-phone" type="tel" value={phone}
+                onChange={event => setPhone(event.target.value)} placeholder="+1 212 555 0123" />
+              <Button disabled={notificationBusy || !phone.trim()}
+                onClick={() => void notificationAction('api/settings/notification-phone', { phone }, 'Check your phone for a code.')}>
+                Send code
+              </Button>
+              {codeSent && <div>
+                <label className="block text-sm" htmlFor="notification-code">Verification code</label>
+                <input className="rounded border px-2 py-1" id="notification-code" inputMode="numeric" maxLength={6}
+                  value={code} onChange={event => setCode(event.target.value)} />
+                <Button disabled={notificationBusy || !/^\d{6}$/.test(code)}
+                  onClick={() => void notificationAction('api/settings/notification-phone/confirm', { code }, 'SMS number verified.')}>
+                  Verify number
+                </Button>
+              </div>}
+            </div>
+          )}
+          {notificationStatus && <p className="text-sm" role="status">{notificationStatus}</p>}
           {[
             {
               key: 'newLeadNotify',
               label: 'New lead notifications',
-              description: 'Get notified when a new lead comes in',
+              description: 'Receive a daily count of new leads',
             },
             {
               key: 'newMessageReplyNotify',
               label: 'Message replies',
-              description: 'Get notified when a lead replies',
+              description: 'Receive a daily count of inbound replies',
             },
             {
-              key: 'weeklySummaryNotify',
+              key: 'weeklySummeryNotify',
               label: 'Weekly summary',
               description: 'Receive a weekly performance summary',
             },

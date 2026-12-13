@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import { and, eq, sql } from 'drizzle-orm';
+import { rejectedEmailPatterns } from './lead-detection/review-feedback.js';
 import { db } from '../db/index.js';
 import { users, oauthAccounts, leads, leadNotes, userOnboarding } from '../db/schema.js';
 import { checkForLeadAndReply } from './email-helpers.js';
@@ -206,6 +207,7 @@ pubsubEmailWebhook.post('/gmail', async (req, res) => {
     const [parsedLeads] = await Promise.all([
       checkEmails(rawEmails, {
         agentEmails: [oauthAcc.oauth_accounts.mailboxEmail, oauthAcc.users.email],
+        rejectedPatterns: await rejectedEmailPatterns(oauthAcc.users.id),
       }),
       checkForLeadAndReply(
         rawEmails,

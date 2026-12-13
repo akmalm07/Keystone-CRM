@@ -6,6 +6,7 @@ import {
   leadNotes, leadTasks, users, userOnboarding, oauthAccounts,
 } from '../../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
+import { recordEmailReview } from '../lead-detection/review-feedback.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { sendInitialEmail, sendInitialSms, recordOutreachDecision } from '../pubsub-webhook-helpers.js';
 import { chooseOutreachChannel } from '../outreach-channel.js';
@@ -262,15 +263,15 @@ router.post('/verify/:id', requireAuth, async (req, res) => {
     }
 
     const pending = and(eq(leads.id, leadId), eq(leads.userId, req.user.id), eq(leads.status, 'unverified'));
-    if (!verify) {
-      const [deleted] = await db.delete(leads).where(pending).returning({ id: leads.id });
-      if (!deleted) return res.status(409).json({ error: 'The lead was already reviewed.' });
-      return res.json({ deleted: true, leadId });
-    }
-
-    const [updated] = await db.update(leads).set({ status: 'active', updatedAt: new Date() }).where(pending).returning();
-    if (!updated) return res.status(409).json({ error: 'The lead was already reviewed.' });
-    return res.json({ verified: true, lead: updated });
+    const reviewed = await db.transaction(async tx => {
+      const [row] = verify
+        ? await tx.update(leads).set({ status: 'active', updatedAt: new Date() }).where(pending).returning()
+        : await tx.delete(leads).where(pending).returning();
+      if (row) await recordEmailReview(tx, row, verify);
+      return row;
+    });
+    if (!reviewed) return res.status(409).json({ error: 'The lead was already reviewed.' });
+    return res.json(verify ? { verified: true, lead: reviewed } : { deleted: true, leadId });
   } catch (err) {
     console.error('POST /api/leads/verify/:id error:', err);
     return res.status(500).json({ error: 'Internal server error' });

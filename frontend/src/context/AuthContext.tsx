@@ -9,6 +9,8 @@ interface User {
   name: string
   source: string
   emailConfirmed: boolean
+  phone?: string | null
+  notificationPhoneVerifiedAt?: string | null
   onboardComplete: boolean
   newLeadNotify: ContactType
   newMessageReplyNotify: ContactType

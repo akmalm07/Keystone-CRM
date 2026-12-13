@@ -14,6 +14,7 @@ import { isAllowedLocalHttpOrigin } from './consts.js';
 import googleAuthRouter from './google-auth.js';
 import microsoftAuthRouter from './microsoft-auth.js';
 import outlookSyncRouter from './routes/outlook-sync.js';
+import reportsRouter from './routes/reports.js';
 
 import pubsubEmailWebhook from './pubsub-email-webhook.js';
 
@@ -100,6 +101,9 @@ function limit(limit, { skipSuccessfulRequests = false } = {}) {
 
 app.use('/api/auth/login', limit(20, { skipSuccessfulRequests: true }));
 app.use(['/api/auth/signup', '/api/auth/change-password'], limit(30));
+app.use('/api/auth/email/verification', limit(5));
+app.use('/api/auth/email/confirm', limit(30));
+app.use('/api/settings/notification-phone', limit(20));
 
 app.use('/auth/google', googleAuthRouter);
 app.use('/auth/microsoft', microsoftAuthRouter);
@@ -112,6 +116,7 @@ app.use('/schaduler', schaduledGmailWatchRouter);
 app.use('/schaduler', scheduledUnreplyRouter);
 app.use('/schaduler', maintenanceRouter);
 app.use('/schaduler', outlookSyncRouter);
+app.use('/schaduler', reportsRouter);
 
 app.use('/api/auth',       authRouter);
 app.use('/api/settings',   settingsRouter);

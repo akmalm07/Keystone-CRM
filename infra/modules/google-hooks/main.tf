@@ -21,6 +21,7 @@ locals {
   daily_jobs = merge({
     gmail-watch = { path = "/schaduler/gmail-watch-reset/daily", method = "GET", schedule = "10 3 * * *" }
     outlook     = { path = "/schaduler/outlook/sync", method = "GET", schedule = "*/5 * * * *" }
+    reports     = { path = "/schaduler/reports/daily", method = "POST", schedule = "0 13 * * *" }
     purge       = { path = "/schaduler/purge/daily", method = "POST", schedule = "40 3 * * *" }
     }, var.automatic_outreach ? {
     follow-up = { path = "/schaduler/unreply/daily", method = "GET", schedule = "20 15 * * *" }

@@ -10,6 +10,7 @@ import { MessagesPage } from './pages/MessagesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
+import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import HomePage from './pages/HomePage' // New
 import TermsOfServicePage from './pages/TermsOfServicePage' // New
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage' // New
@@ -22,6 +23,7 @@ function App() {
   const location = useLocation()
 
   if (location.pathname === '/demo') return <DemoPage />
+  if (location.pathname === '/confirm-email') return <ConfirmEmailPage />
   if (location.pathname === '/request-access') return <Navigate to="/login?mode=signup" replace />
 
   if (location.pathname === '/google/callback') {
