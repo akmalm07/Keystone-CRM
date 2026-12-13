@@ -147,15 +147,15 @@ export function MessagesPage() {
     <div className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold text-ink">Messages</h2>
-        <p className="text-sm text-[#94a3b8] mt-0.5">
+        <p className="text-sm text-[#596e79] mt-0.5">
           {filteredConversations.length} of {allConversations.length} conversations
         </p>
       </div>
 
-      <div className="flex gap-4 h-[calc(100vh-220px)] min-h-[500px]">
+      <div className="flex min-h-[500px] flex-col gap-4 md:h-[calc(100dvh-12rem)] md:flex-row">
         {/* Conversation list */}
-        <Card className="w-72 flex-shrink-0 flex flex-col overflow-hidden">
-          <div className="p-3 border-b border-[#e5e7eb]">
+        <Card className="flex max-h-60 w-full shrink-0 flex-col overflow-hidden md:max-h-none md:w-72">
+          <div className="p-3 border-b border-[#d9e0df]">
             <Input
               icon={Search}
               placeholder="Search conversations..."
@@ -164,7 +164,7 @@ export function MessagesPage() {
             />
           </div>
 
-          <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-[#e5e7eb]">
+          <div className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-[#d9e0df]">
             {messagesLoading ? (
               <div className="p-3 space-y-3">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -191,7 +191,7 @@ export function MessagesPage() {
                   className={`w-full flex items-start gap-3 px-3 py-3 text-left transition-colors ${
                     selectedConv?.id === conv.id
                       ? 'bg-brand-50'
-                      : 'hover:bg-[#f9fafb]'
+                      : 'hover:bg-[#f7f5ef]'
                   }`}
                 >
                   <div className="relative flex-shrink-0">
@@ -209,11 +209,11 @@ export function MessagesPage() {
                       <span className={`text-sm truncate ${conv.unread ? 'font-semibold text-ink' : 'font-medium text-[#475569]'}`}>
                         <HighlightedText text={conv.leadName} query={search} />
                       </span>
-                      <span className="text-[10px] text-[#94a3b8] flex-shrink-0 ml-1">
+                      <span className="text-[10px] text-[#596e79] flex-shrink-0 ml-1">
                         {formatRelativeTime(conv.lastMessage.sentAt)}
                       </span>
                     </div>
-                    <p className="text-xs text-[#94a3b8] truncate">
+                    <p className="text-xs text-[#596e79] truncate">
                       <HighlightedText text={conv.lastMessage.body} query={search} />
                     </p>
                     <div className="mt-1">
@@ -237,7 +237,7 @@ export function MessagesPage() {
         </Card>
 
         {/* Message thread */}
-        <Card className="flex-1 flex flex-col overflow-hidden">
+        <Card className="flex min-h-[25rem] min-w-0 flex-1 flex-col overflow-hidden">
           {!selectedConv ? (
             <div className="flex-1 flex items-center justify-center">
               <EmptyState
@@ -249,7 +249,7 @@ export function MessagesPage() {
           ) : (
             <>
               {/* Thread header */}
-              <div className="px-5 py-3.5 border-b border-[#e5e7eb] flex items-center gap-3">
+              <div className="px-5 py-3.5 border-b border-[#d9e0df] flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-brand-50 flex items-center justify-center">
                   <span className="text-xs font-semibold text-brand-dark">
                     {getInitials(selectedConv.leadName)}
@@ -257,7 +257,7 @@ export function MessagesPage() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-ink">{selectedConv.leadName}</p>
-                  <p className="text-xs text-[#94a3b8] capitalize">
+                  <p className="text-xs text-[#596e79] capitalize">
                     {selectedConv.channel} conversation
                   </p>
                 </div>
@@ -274,7 +274,7 @@ export function MessagesPage() {
                       className={`max-w-[70%] px-4 py-2.5 rounded-xl text-sm ${
                         msg.direction === 'outbound'
                           ? 'bg-navy-700 text-white'
-                          : 'bg-[#f9fafb] text-ink border border-[#e5e7eb]'
+                          : 'bg-[#f7f5ef] text-ink border border-[#d9e0df]'
                       }`}
                     >
                       <p>
@@ -286,7 +286,7 @@ export function MessagesPage() {
                       </p>
                       <p
                         className={`text-[10px] mt-1 ${
-                          msg.direction === 'outbound' ? 'text-slate-300' : 'text-[#94a3b8]'
+                          msg.direction === 'outbound' ? 'text-slate-300' : 'text-[#596e79]'
                         }`}
                       >
                         {formatRelativeTime(msg.sentAt)}
@@ -297,7 +297,7 @@ export function MessagesPage() {
               </div>
 
               {/* Reply box */}
-              <div className="px-5 py-3 border-t border-[#e5e7eb]">
+              <div className="px-5 py-3 border-t border-[#d9e0df]">
                 <div className="flex gap-2">
                   <Textarea
                     placeholder={`Reply via ${selectedConv.channel}...`}
@@ -326,7 +326,7 @@ export function MessagesPage() {
                   </Button>
                 </div>
                 {sendError && <p role="alert" className="mt-2 text-sm text-red-700">{sendError}</p>}
-                <p className="text-[10px] text-[#94a3b8] mt-1.5">Ctrl or ⌘ + Enter to send</p>
+                <p className="text-[10px] text-[#596e79] mt-1.5">Ctrl or ⌘ + Enter to send</p>
               </div>
             </>
           )}

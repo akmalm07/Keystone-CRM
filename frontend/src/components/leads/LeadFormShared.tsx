@@ -13,7 +13,7 @@ export function SortableHeader({ label, sortKey, sort, onSort }: {
   return (
     <button
       onClick={() => onSort(sortKey)}
-      className="flex items-center gap-1 text-xs font-semibold text-[#94a3b8] uppercase tracking-wide hover:text-brand-dark transition-colors group"
+      className="flex items-center gap-1 text-xs font-semibold text-[#596e79] uppercase tracking-wide hover:text-brand-dark transition-colors group"
     >
       {label}
       <span className={`text-xs ${sort.key === sortKey ? 'text-brand-dark' : 'text-[#cbd5e1] group-hover:text-brand-dark'}`}>
@@ -44,7 +44,7 @@ export function SectionHeader({ number, title, subtitle }: { number: number; tit
       </div>
       <div>
         <h4 className="text-sm font-semibold text-ink">{title}</h4>
-        {subtitle && <p className="text-xs text-[#94a3b8] mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-[#596e79] mt-0.5">{subtitle}</p>}
       </div>
     </div>
   )

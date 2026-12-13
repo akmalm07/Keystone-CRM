@@ -17,7 +17,7 @@ export function Skeleton({ className }: SkeletonProps) {
 
 export function SkeletonCard() {
   return (
-    <div className="bg-white border border-[#e5e7eb] rounded-xl p-5 space-y-3">
+    <div className="bg-white border border-[#d9e0df] rounded-xl p-5 space-y-3">
       <Skeleton className="h-4 w-24" />
       <Skeleton className="h-8 w-16" />
       <Skeleton className="h-3 w-32" />
@@ -41,7 +41,7 @@ export function SkeletonRow() {
 
 export function SkeletonTable({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="divide-y divide-[#e5e7eb]">
+    <div className="divide-y divide-[#d9e0df]">
       {Array.from({ length: rows }).map((_, i) => (
         <SkeletonRow key={i} />
       ))}

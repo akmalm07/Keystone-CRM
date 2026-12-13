@@ -183,7 +183,7 @@ export function LeadDetailPage() {
                   <Button variant="secondary" size="sm" loading={generating} disabled={!inboundMessage || lead?.aiEnabled === false} onClick={handleGenerateDraft} icon={<Sparkles className="h-3.5 w-3.5" />}>Generate reply</Button>
                 </div>
                 {!inboundMessage && <p className="mb-3 text-xs text-slate-500">An inbound message is needed before the assistant can prepare a reply.</p>}
-                {activeChannel === 'email' && <input aria-label="Email subject" value={messageSubject} onChange={(event) => setMessageSubject(event.target.value)} placeholder="Subject" className="mb-2 w-full rounded-md border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-orange-100" />}
+                {activeChannel === 'email' && <input aria-label="Email subject" value={messageSubject} onChange={(event) => setMessageSubject(event.target.value)} placeholder="Subject" className="mb-2 w-full rounded-md border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-100" />}
                 <div className="flex gap-2"><Textarea value={messageText} onChange={(event) => setMessageText(event.target.value)} placeholder={`Write a ${activeChannel === 'sms' ? 'text' : 'reply'}…`} rows={3} className="flex-1 border-slate-200 focus:border-brand" /><Button size="sm" loading={submittingMessage} onClick={handleSendMessage} icon={<Send className="h-3.5 w-3.5" />} className="self-end bg-ink hover:bg-navy-700">Send</Button></div>
               </div>
             </Card>

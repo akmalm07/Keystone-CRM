@@ -20,7 +20,7 @@ export function GoogleCallbackPage() {
   }, [firstTime, navigate, refreshUser])
 
   return (
-    <div className="min-h-screen bg-[#f9fafb] flex flex-col items-center justify-center gap-4">
+    <div className="min-h-screen bg-[#f7f5ef] flex flex-col items-center justify-center gap-4">
       <KeystoneMark />
       <div className="flex items-center gap-2 text-sm text-[#475569]">
         <svg className="w-4 h-4 animate-spin text-brand-dark" viewBox="0 0 24 24" fill="none">

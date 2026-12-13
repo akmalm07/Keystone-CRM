@@ -23,15 +23,16 @@ export function TopNav({ onMenuClick }: TopNavProps) {
   const title = getTitle(location.pathname)
 
   return (
-    <header className="h-16 bg-[#fdfdfc]/95 border-b border-slate-200 flex items-center px-5 gap-4 flex-shrink-0">
+    <header className="atlas-work-header h-[4.5rem] border-b flex items-center px-5 sm:px-7 gap-4 flex-shrink-0">
       <button
         onClick={onMenuClick}
+        aria-label="Open navigation"
         className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-ink transition-colors"
       >
         <Menu className="w-5 h-5" />
       </button>
 
-      <h1 className="text-sm font-semibold text-ink">{title}</h1>
+      <h1 className="atlas-wordmark text-ink">{title}</h1>
 
       <div className="flex-1" />
 

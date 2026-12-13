@@ -13,7 +13,7 @@ export function ErrorState({ message = 'Something went wrong', onRetry }: ErrorS
         <AlertCircle className="w-6 h-6 text-red-500" />
       </div>
       <h3 className="text-sm font-semibold text-ink mb-1">Failed to load</h3>
-      <p className="text-sm text-[#94a3b8] max-w-xs mb-4">{message}</p>
+      <p className="text-sm text-[#596e79] max-w-xs mb-4">{message}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={onRetry}>
           Try again

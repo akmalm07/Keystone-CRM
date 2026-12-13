@@ -21,7 +21,7 @@ export function DeleteUnverifiedModal({ name, onConfirm, onCancel, loading }: {
           <span className="font-medium text-ink">{name}</span>?
         </p>
         <p className="text-xs text-red-600 font-medium mb-1">This action cannot be undone.</p>
-        <p className="text-xs text-[#94a3b8] mb-6">
+        <p className="text-xs text-[#596e79] mb-6">
           All data associated with this unverified lead will be immediately and permanently removed.
         </p>
         <div className="flex items-center justify-end gap-3">

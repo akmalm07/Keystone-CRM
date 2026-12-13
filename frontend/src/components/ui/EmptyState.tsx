@@ -18,7 +18,7 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
         <Icon className="w-6 h-6 text-brand-dark" />
       </div>
       <h3 className="text-sm font-semibold text-ink mb-1">{title}</h3>
-      <p className="text-sm text-[#94a3b8] max-w-xs mb-4">{description}</p>
+      <p className="text-sm text-[#596e79] max-w-xs mb-4">{description}</p>
       {action && (
         <Button size="sm" onClick={action.onClick}>
           {action.label}

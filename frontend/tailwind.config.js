@@ -8,51 +8,50 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Keystone palette, matched to the public front page:
-        // white surfaces, ink (near-black) text and buttons, navy blue, and orange accents.
+        // Mineral-blue ink and waterways on warm atlas paper.
         ink: {
-          DEFAULT: '#172033',
-          soft: '#2c3a52',
+          DEFAULT: '#172e41',
+          soft: '#25475e',
         },
         navy: {
-          DEFAULT: '#17283b',
-          700: '#20384f',
-          line: '#263d54',
-          50: '#e7edf2',
+          DEFAULT: '#193e55',
+          700: '#28546b',
+          line: '#31536a',
+          50: '#e6edf0',
         },
         brand: {
-          DEFAULT: '#c77c26',
-          light: '#f2b563',
-          dark: '#9a5a19',
-          50: '#fdf6ec',
-          100: '#f9e7cf',
-          200: '#f0d2a8',
+          DEFAULT: '#336784',
+          light: '#a9d6e5',
+          dark: '#285670',
+          50: '#eef4f5',
+          100: '#dcecf1',
+          200: '#a9c8d5',
         },
-        paper: '#f7f8fa',
-        border: '#e5e7eb',
-        input: '#e5e7eb',
-        ring: '#c77c26',
+        paper: '#f6f3eb',
+        border: '#d9e0df',
+        input: '#d9e0df',
+        ring: '#336784',
         background: '#ffffff',
-        foreground: '#172033',
+        foreground: '#172e41',
         primary: {
-          DEFAULT: '#172033',
+          DEFAULT: '#172e41',
           foreground: '#ffffff',
         },
         secondary: {
-          DEFAULT: '#f9fafb',
-          foreground: '#172033',
+          DEFAULT: '#f7f5ef',
+          foreground: '#172e41',
         },
         muted: {
-          DEFAULT: '#f9fafb',
-          foreground: '#94a3b8',
+          DEFAULT: '#f7f5ef',
+          foreground: '#596e79',
         },
         accent: {
-          DEFAULT: '#fdf6ec',
-          foreground: '#9a5a19',
+          DEFAULT: '#eef4f5',
+          foreground: '#285670',
         },
         card: {
           DEFAULT: '#ffffff',
-          foreground: '#172033',
+          foreground: '#172e41',
         },
         destructive: {
           DEFAULT: '#ef4444',

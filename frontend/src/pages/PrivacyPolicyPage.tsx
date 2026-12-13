@@ -7,7 +7,7 @@ export default function PrivacyPolicyPage() {
       <header className="mx-auto flex max-w-7xl items-center px-6 py-5 lg:px-8">
         <PublicBrand />
       </header>
-      <div className="max-w-4xl mx-auto mb-12 bg-white p-8 rounded-xl border border-slate-200 shadow-card">
+      <article className="mx-auto mb-12 max-w-[75ch] border-t border-border px-6 py-8 leading-7">
         <h1 className="text-3xl font-semibold tracking-tight text-ink mb-6">Privacy Policy</h1>
         <p className="mb-4 text-slate-700">
           Your privacy is important to us. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit <a className="underline underline-offset-2" href="https://crmbot.online">crmbot.online</a>, including any other media form, media channel, mobile website, or mobile application related or connected thereto. Please read this Privacy Policy carefully. If you do not agree with the terms of this privacy policy, please do not access the site.
@@ -50,7 +50,7 @@ export default function PrivacyPolicyPage() {
         <p className="mt-8 text-center text-slate-500">
           <Link to="/" className="font-medium text-brand-dark underline underline-offset-4">Go back to Home</Link>
         </p>
-      </div>
+      </article>
     </div>
   )
 }

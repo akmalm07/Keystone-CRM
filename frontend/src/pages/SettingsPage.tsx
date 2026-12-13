@@ -26,7 +26,7 @@ interface IntegrationCardProps {
 function IntegrationCard({ icon, title, description, connected, provider, available }: IntegrationCardProps) {
   return (
     <div className="flex items-center gap-4 py-4 border-b border-[#f1f5f9] last:border-0">
-      <div className="w-10 h-10 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] flex items-center justify-center flex-shrink-0">
+      <div className="w-10 h-10 rounded-xl bg-[#f7f5ef] border border-[#d9e0df] flex items-center justify-center flex-shrink-0">
         {icon}
       </div>
       <div className="flex-1 min-w-0">
@@ -38,13 +38,13 @@ function IntegrationCard({ icon, title, description, connected, provider, availa
               Connected
             </span>
           ) : (
-            <span className="flex items-center gap-1 text-xs text-[#94a3b8]">
+            <span className="flex items-center gap-1 text-xs text-[#596e79]">
               <AlertCircle className="w-3 h-3" />
               Not connected
             </span>
           )}
         </div>
-        <p className="text-xs text-[#94a3b8]">{description}</p>
+        <p className="text-xs text-[#596e79]">{description}</p>
       </div>
       {available ? <a className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-brand-dark"
         href={BACKEND_URL + 'auth/' + provider + '/connect'}>
@@ -173,7 +173,7 @@ export function SettingsPage() {
     <div className="space-y-6 max-w-2xl">
       <div>
         <h2 className="text-lg font-semibold text-ink">Settings</h2>
-        <p className="text-sm text-[#94a3b8] mt-0.5">Manage your account and integrations</p>
+        <p className="text-sm text-[#596e79] mt-0.5">Manage your account and integrations</p>
       </div>
 
       {/* Profile */}
@@ -188,7 +188,7 @@ export function SettingsPage() {
             </div>
             <div>
               <p className="text-sm font-medium text-ink">{user?.name}</p>
-              <p className="text-xs text-[#94a3b8]">{user?.email}</p>
+              <p className="text-xs text-[#596e79]">{user?.email}</p>
             </div>
           </div>
         </CardContent>
@@ -243,7 +243,7 @@ export function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#94a3b8]" />
+            <Bell className="w-4 h-4 text-[#596e79]" />
             Notifications
           </CardTitle>
         </CardHeader>
@@ -300,7 +300,7 @@ export function SettingsPage() {
               >
                 <div>
                   <p className="text-sm font-medium text-ink">{label}</p>
-                  <p className="text-xs text-[#94a3b8]">{description}</p>
+                  <p className="text-xs text-[#596e79]">{description}</p>
                 </div>
 
                 <select
@@ -347,7 +347,7 @@ export function SettingsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-ink">Sign out</p>
-              <p className="text-xs text-[#94a3b8]">Sign out of your Keystone account</p>
+              <p className="text-xs text-[#596e79]">Sign out of your Keystone account</p>
             </div>
             <Button variant="danger" size="sm" onClick={handleLogout}>
               Sign Out
@@ -360,7 +360,7 @@ export function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-ink">Change Password</p>
-                <p className="text-xs text-[#94a3b8]">Change your password</p>
+                <p className="text-xs text-[#596e79]">Change your password</p>
               </div>
               <Button variant="danger" size="sm" onClick={handleChangePassword}>
                 Change Password

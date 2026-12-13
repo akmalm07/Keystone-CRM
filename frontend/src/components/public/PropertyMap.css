@@ -17,9 +17,9 @@
 }
 
 .property-dot-active {
-  border-color: #172033;
-  background: #e8b975;
-  box-shadow: 0 0 0 5px #e8b97570;
+  border-color: #172e41;
+  background: #a9d6e5;
+  box-shadow: 0 2px 8px #172e4160;
 }
 
 .property-dot:focus-visible {

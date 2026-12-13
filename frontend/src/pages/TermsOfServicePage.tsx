@@ -7,7 +7,7 @@ export default function TermsOfServicePage() {
       <header className="mx-auto flex max-w-7xl items-center px-6 py-5 lg:px-8">
         <PublicBrand />
       </header>
-      <div className="max-w-4xl mx-auto mb-12 bg-white p-8 rounded-xl border border-slate-200 shadow-card">
+      <article className="mx-auto mb-12 max-w-[75ch] border-t border-border px-6 py-8 leading-7">
         <h1 className="text-3xl font-semibold tracking-tight text-ink mb-6">Terms of Service</h1>
         <p className="mb-4 text-slate-700">
           Welcome to Keystone CRM. By accessing or using <a className="underline underline-offset-2" href="https://crmbot.online">crmbot.online</a> and its services, you agree to comply with and be bound by the following terms and conditions of use. Please review these terms carefully. If you do not agree to these terms, you should not use this website.
@@ -35,7 +35,7 @@ export default function TermsOfServicePage() {
         <p className="mt-8 text-center text-slate-500">
           <Link to="/" className="font-medium text-brand-dark underline underline-offset-4">Go back to Home</Link>
         </p>
-      </div>
+      </article>
     </div>
   )
 }

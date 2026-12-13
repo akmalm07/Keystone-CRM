@@ -17,15 +17,15 @@ export function LeadMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: (
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-7 h-7 flex items-center justify-center rounded-lg text-[#94a3b8] hover:bg-[#f1f5f9] hover:text-[#475569] transition-colors"
+        className="w-7 h-7 flex items-center justify-center rounded-lg text-[#596e79] hover:bg-[#f1f5f9] hover:text-[#475569] transition-colors"
       >
         <MoreVertical className="w-4 h-4" />
       </button>
       {open && (
-        <div className="absolute right-0 mt-1 w-36 bg-white border border-[#e5e7eb] rounded-lg shadow-lg z-30 py-1 overflow-hidden">
+        <div className="absolute right-0 mt-1 w-36 bg-white border border-[#d9e0df] rounded-lg shadow-lg z-30 py-1 overflow-hidden">
           <button
             onClick={() => { setOpen(false); onEdit() }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#475569] hover:bg-[#f9fafb] transition-colors"
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#475569] hover:bg-[#f7f5ef] transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" /> Edit
           </button>

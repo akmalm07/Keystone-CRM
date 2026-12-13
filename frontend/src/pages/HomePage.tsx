@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, MapPin, MessagesSquare, Building2 } from 'lucide-react'
 import { PublicBrand, publicPrimary, publicSecondary } from '../components/public/PublicBrand'
 
 const PropertyMap = lazy(() => import('../components/public/PropertyMap').then(module => ({ default: module.PropertyMap })))
@@ -8,33 +8,39 @@ const PropertyMap = lazy(() => import('../components/public/PropertyMap').then(m
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
+      <header className="atlas-header mx-auto flex max-w-7xl items-center justify-between gap-5 px-6 py-5 lg:px-8">
         <PublicBrand />
+        <nav className="hidden items-center gap-7 text-sm font-medium text-brand-dark sm:flex" aria-label="Explore Keystone">
+          <a href="#integrations-title">Lead sources</a>
+          <a href="#property-map-title">Property map</a>
+          <Link to="/demo">Demo</Link>
+        </nav>
         <Link to="/login" className={publicSecondary}>Sign in</Link>
       </header>
 
       <main>
-        <section className="relative isolate overflow-hidden bg-[#e8ece7]" aria-label="Introduction">
-          <div className="absolute inset-0 -z-10 bg-[url('/intro-home.webp')] bg-cover bg-[center_right]" aria-hidden="true" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#f7f8f6]/95 via-[#f7f8f6]/90 to-[#f7f8f6]/55 sm:via-[#f7f8f6]/80 sm:to-[#f7f8f6]/10" aria-hidden="true" />
-          <div className="mx-auto max-w-7xl px-6 pb-14 pt-12 lg:px-8 lg:pb-20 lg:pt-20">
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" /> Built for working agents
-            </p>
-            <h1 className="max-w-2xl text-5xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">
+        <section className="atlas-intro mx-auto max-w-7xl px-6 pb-12 pt-8 lg:px-8 lg:pt-12" aria-label="Introduction">
+          <div className="atlas-cover">
+            <div className="atlas-copy">
+            <h1 className="atlas-title">
               Keep every opportunity moving.
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">Keystone brings leads, conversations, and property context into one focused workspace—so follow-up stays personal and nothing falls through the cracks.</p>
+            <p className="mt-6 max-w-lg text-base leading-7 text-brand-dark sm:text-lg">Keystone brings leads, conversations, and property context into one workspace, so follow-up stays personal.</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/demo" className={publicPrimary}>Try the interactive demo <ArrowRight size={16} className="text-brand-light" aria-hidden="true" /></Link>
+              <Link to="/demo" className={publicPrimary}>Try the interactive demo <ArrowRight size={16} aria-hidden="true" /></Link>
               <Link to="/login?mode=signup" className={publicSecondary}>Create an account</Link>
             </div>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-600">
-              {['Email + SMS in one view', 'Lead context, not noise', 'Built-in follow-up signals'].map(item => (
-                <li key={item} className="flex items-center gap-2"><Check size={16} className="text-slate-600" aria-hidden="true" />{item}</li>
-              ))}
-            </ul>
+            </div>
+            <figure className="atlas-photo">
+              <img src="/intro-home.webp" alt="A stone and timber home framed by mature trees" fetchPriority="high" />
+              <figcaption><MapPin size={15} aria-hidden="true" /> Property context, from inquiry to showing</figcaption>
+            </figure>
           </div>
+          <nav className="atlas-index" aria-label="Workspace features">
+            <Link to="/demo"><MessagesSquare size={19} aria-hidden="true" /> Email and SMS <ArrowRight size={16} aria-hidden="true" /></Link>
+            <a href="#integrations-title"><Building2 size={19} aria-hidden="true" /> Lead sources <ArrowRight size={16} aria-hidden="true" /></a>
+            <a href="#property-map-title"><MapPin size={19} aria-hidden="true" /> Property map <ArrowRight size={16} aria-hidden="true" /></a>
+          </nav>
         </section>
 
         <section className="border-y border-slate-200 bg-white" aria-labelledby="integrations-title">
@@ -63,9 +69,8 @@ export default function HomePage() {
           <Suspense fallback={<div className="absolute inset-0 bg-slate-200" role="status" aria-label="Loading property map" />}>
             <PropertyMap />
           </Suspense>
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/95 via-white/75 to-transparent backdrop-blur-md [mask-image:linear-gradient(to_bottom,black_24%,transparent_60%)] lg:bg-gradient-to-r lg:[mask-image:linear-gradient(to_right,black_30%,transparent_67%)]" aria-hidden="true" />
           <div className="pointer-events-none relative mx-auto w-full max-w-7xl px-6 py-12 lg:px-8">
-            <div className="max-w-md lg:max-w-[28rem]">
+            <div className="atlas-map-caption max-w-md lg:max-w-[28rem]">
               <h2 id="property-map-title" className="text-4xl font-semibold leading-[1.06] tracking-[-.04em] sm:text-5xl">
                 You manage the properties. We handle the leads.
               </h2>
@@ -74,7 +79,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="bg-navy text-white" aria-labelledby="context-title">
+        <section className="atlas-blue-panel text-white" aria-labelledby="context-title">
           <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 lg:grid-cols-2 lg:items-center lg:gap-20 lg:px-8 lg:py-24">
             <div>
               <h2 id="context-title" className="max-w-xl text-4xl font-semibold leading-[1.06] tracking-[-.04em] sm:text-5xl">Replies grounded in what you share.</h2>

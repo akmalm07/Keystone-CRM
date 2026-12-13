@@ -111,9 +111,12 @@ export function LoginPage() {
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="mx-auto max-w-7xl px-6 py-5 lg:px-8"><PublicBrand /></header>
-      <div className="mx-auto max-w-md px-6 pb-12 pt-10 sm:pt-16">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-          <div className="text-center mb-6">
+      <div className="atlas-auth mx-auto max-w-5xl px-6 pb-12 pt-8 sm:pt-12">
+        <figure className="atlas-auth-photo hidden lg:block">
+          <img src="/intro-home.webp" alt="" />
+        </figure>
+        <div className="atlas-auth-form rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+          <div className="mb-6">
             <h1 className="mb-2 text-3xl font-semibold tracking-tight">
               {mode === 'login' ? 'Welcome back' : 'Create an account'}
             </h1>
@@ -125,7 +128,7 @@ export function LoginPage() {
           </div>
 
           {/* Mode toggle */}
-          <div className="flex gap-1 bg-paper border border-[#e5e7eb] rounded-lg p-1 mb-6">
+          <div className="flex gap-1 bg-paper border border-[#d9e0df] rounded-lg p-1 mb-6">
             {(['login', 'signup'] as const).map((m) => (
               <button
                 key={m}
@@ -179,7 +182,7 @@ export function LoginPage() {
 
           <div className="relative mb-4">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#e5e7eb]" />
+              <div className="w-full border-t border-[#d9e0df]" />
             </div>
             <div className="relative flex justify-center text-xs">
               <span className="bg-white px-2 text-slate-600">or continue with email</span>
@@ -282,7 +285,7 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-[#e5e7eb]">
+          <div className="mt-6 pt-6 border-t border-[#d9e0df]">
             <p className="text-xs text-center text-slate-600">
               By continuing, you agree to our{' '}
               <a href="/terms" className="text-brand-dark hover:underline">Terms of Service</a>

@@ -195,10 +195,10 @@ export function LeadsPage() {
       {/* Toast */}
       {toast && (
         <div className={`fixed bottom-6 right-6 z-50 text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 max-w-sm ${
-          toast.type === 'warning' ? 'bg-amber-50 border border-amber-200 text-amber-800' : 'bg-ink text-white'
+          toast.type === 'warning' ? 'bg-stone-50 border border-stone-200 text-stone-800' : 'bg-ink text-white'
         }`}>
           {toast.type === 'warning'
-            ? <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+            ? <AlertTriangle className="w-4 h-4 text-stone-500 flex-shrink-0" />
             : <span className="text-emerald-400">✓</span>}
           {toast.message}
         </div>
@@ -209,21 +209,21 @@ export function LeadsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-ink">Leads</h2>
-            <p className="text-sm text-[#94a3b8] mt-0.5">{filtered.length} of {leads.length} leads</p>
+            <p className="text-sm text-[#596e79] mt-0.5">{filtered.length} of {leads.length} leads</p>
           </div>
           <Button variant="primary" icon={<UserPlus className="w-4 h-4" />} onClick={openAdd}>Refer Lead</Button>
         </div>
 
         {/* Unverified banner */}
         {unverifiedCount > 0 && statusFilter !== 'unverified' && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-3">
-            <ShieldAlert className="w-4 h-4 text-amber-600 flex-shrink-0" />
-            <p className="text-sm text-amber-800 flex-1">
+          <div className="bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 flex items-center gap-3">
+            <ShieldAlert className="w-4 h-4 text-stone-600 flex-shrink-0" />
+            <p className="text-sm text-stone-800 flex-1">
               <span className="font-semibold">{unverifiedCount} unverified lead{unverifiedCount !== 1 ? 's' : ''}</span>
               {' '}require your review before they can be contacted.
             </p>
             <button onClick={() => setStatusFilter('unverified')}
-              className="text-xs font-semibold text-amber-700 hover:text-amber-900 underline underline-offset-2 transition-colors flex-shrink-0">
+              className="text-xs font-semibold text-stone-700 hover:text-stone-900 underline underline-offset-2 transition-colors flex-shrink-0">
               Review now
             </button>
           </div>
@@ -236,13 +236,13 @@ export function LeadsPage() {
               <Input icon={Search} placeholder="Search by name, email, phone, source, or status..." value={searchRaw} onChange={(e) => setSearchRaw(e.target.value)} />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <Filter className="w-4 h-4 text-[#94a3b8] flex-shrink-0" />
+              <Filter className="w-4 h-4 text-[#596e79] flex-shrink-0" />
               {STATUS_FILTERS.map((s) => (
                 <button key={s[0]} onClick={() => setStatusFilter(s[1])}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors capitalize ${
                     statusFilter === s[1]
                       ? s[0] === 'unverified' ? 'bg-brand text-white' : 'bg-ink text-white'
-                      : s[0] === 'unverified' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-[#f9fafb] text-[#475569] hover:bg-brand-50 hover:text-brand-dark'
+                      : s[0] === 'unverified' ? 'bg-stone-50 text-stone-700 hover:bg-stone-100' : 'bg-[#f7f5ef] text-[#475569] hover:bg-brand-50 hover:text-brand-dark'
                   }`}>
                   {s[0] === 'all' ? 'All' : s[0].replace('_', ' ')}
                   {s[0] === 'unverified' && unverifiedCount > 0 && (
@@ -256,8 +256,8 @@ export function LeadsPage() {
           </div>
 
           {/* Table */}
-          <div className="border-t border-[#e5e7eb]">
-            <div className="hidden sm:grid grid-cols-[2fr_1fr_1.5fr_1fr_220px] gap-4 px-5 py-2.5 bg-[#f9fafb] border-b border-[#e5e7eb]">
+          <div className="border-t border-[#d9e0df]">
+            <div className="hidden sm:grid grid-cols-[2fr_1fr_1.5fr_1fr_220px] gap-4 px-5 py-2.5 bg-[#f7f5ef] border-b border-[#d9e0df]">
               <SortableHeader label="Name"     sortKey="name"       sort={sort} onSort={handleSort} />
               <SortableHeader label="Source"   sortKey="source"     sort={sort} onSort={handleSort} />
               <SortableHeader label="Status"   sortKey="status"     sort={sort} onSort={handleSort} />
@@ -270,7 +270,7 @@ export function LeadsPage() {
             ) : filtered.length === 0 ? (
               <EmptyState icon={Users} title="No leads found" description="Try adjusting your search or filter." />
             ) : (
-              <div className="divide-y divide-[#e5e7eb]">
+              <div className="divide-y divide-[#d9e0df]">
                 {filtered.map((lead) => {
                   const isUnverified = lead.status === 'unverified'
                   const isReady      = lead.status === 'ready'
@@ -285,14 +285,14 @@ export function LeadsPage() {
                     <div key={lead.id}
                       onClick={() => !isUnverified && navigate(`/leads/${lead.id}`)}
                       className={`grid grid-cols-1 sm:grid-cols-[2fr_1fr_1.5fr_1fr_220px] gap-4 px-5 py-3.5 transition-colors items-center ${
-                        isUnverified ? 'bg-amber-50/40 hover:bg-amber-50' : 'hover:bg-[#f9fafb] cursor-pointer'
+                        isUnverified ? 'bg-stone-50/40 hover:bg-stone-50' : 'hover:bg-[#f7f5ef] cursor-pointer'
                       }`}
                     >
                       {/* Name */}
                       <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isUnverified ? 'bg-amber-100' : 'bg-brand-50'}`}>
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isUnverified ? 'bg-stone-100' : 'bg-brand-50'}`}>
                           {isUnverified
-                            ? <ShieldAlert className="w-4 h-4 text-amber-600" />
+                            ? <ShieldAlert className="w-4 h-4 text-stone-600" />
                             : <span className="text-xs font-semibold text-brand-dark">{getInitials(lead.name)}</span>}
                         </div>
                         <div className="min-w-0 flex items-center gap-2">
@@ -300,7 +300,7 @@ export function LeadsPage() {
                             <HighlightedText text={lead.name} query={search} />
                           </p>
                           {isReady && <LeadReadyIndicator lead={lead} />}
-                          <p className="text-xs text-[#94a3b8] mt-0.5">{formatRelativeTime(lead.updatedAt)}</p>
+                          <p className="text-xs text-[#596e79] mt-0.5">{formatRelativeTime(lead.updatedAt)}</p>
                         </div>
                       </div>
 

@@ -9,11 +9,11 @@ interface BadgeProps {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  default: 'bg-[#f9fafb] text-[#475569] border border-[#e5e7eb]',
+  default: 'bg-[#f7f5ef] text-[#475569] border border-[#d9e0df]',
   success: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
-  warning: 'bg-amber-50 text-amber-700 border border-amber-100',
+  warning: 'bg-stone-50 text-stone-700 border border-stone-100',
   danger: 'bg-red-50 text-red-600 border border-red-100',
-  muted: 'bg-[#f9fafb] text-[#94a3b8] border border-[#e5e7eb]',
+  muted: 'bg-[#f7f5ef] text-[#596e79] border border-[#d9e0df]',
   accent: 'bg-brand-50 text-brand-dark border border-brand-100',
 }
 

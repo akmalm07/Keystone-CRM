@@ -264,7 +264,7 @@ function buildKpiCards(
 // ---------------------------------------------------------------------------
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  unverified: { label: 'Unverified', color: 'bg-orange-400' },
+  unverified: { label: 'Unverified', color: 'bg-sky-600' },
   active:     { label: 'Active', color: 'bg-emerald-500' },
   ready:      { label: 'Ready', color: 'bg-blue-500' },
   archived:   { label: 'Archived', color: 'bg-slate-400' },

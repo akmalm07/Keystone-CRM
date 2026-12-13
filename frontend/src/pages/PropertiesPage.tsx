@@ -111,7 +111,7 @@ function SortableHeader({ label, sortKey, sort, onSort }: {
   return (
     <button
       onClick={() => onSort(sortKey)}
-      className="flex items-center gap-1 text-xs font-semibold text-[#94a3b8] uppercase tracking-wide hover:text-brand-dark transition-colors group"
+      className="flex items-center gap-1 text-xs font-semibold text-[#596e79] uppercase tracking-wide hover:text-brand-dark transition-colors group"
     >
       {label}
       <span className={`text-xs ${sort.key === sortKey ? 'text-brand-dark' : 'text-[#cbd5e1] group-hover:text-brand-dark'}`}>
@@ -129,7 +129,7 @@ function SectionHeader({ number, title, subtitle }: { number: number; title: str
       </div>
       <div>
         <h4 className="text-sm font-semibold text-ink">{title}</h4>
-        {subtitle && <p className="text-xs text-[#94a3b8] mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-[#596e79] mt-0.5">{subtitle}</p>}
       </div>
     </div>
   )
@@ -161,15 +161,15 @@ function PropertyMenu({
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-7 h-7 flex items-center justify-center rounded-lg text-[#94a3b8] hover:bg-[#f1f5f9] hover:text-[#475569] transition-colors"
+        className="w-7 h-7 flex items-center justify-center rounded-lg text-[#596e79] hover:bg-[#f1f5f9] hover:text-[#475569] transition-colors"
       >
         <MoreVertical className="w-4 h-4" />
       </button>
       {open && (
-        <div className="absolute right-0 mt-1 w-36 bg-white border border-[#e5e7eb] rounded-lg shadow-lg z-30 py-1 overflow-hidden">
+        <div className="absolute right-0 mt-1 w-36 bg-white border border-[#d9e0df] rounded-lg shadow-lg z-30 py-1 overflow-hidden">
           <button
             onClick={() => { setOpen(false); onEdit() }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#475569] hover:bg-[#f9fafb] transition-colors"
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#475569] hover:bg-[#f7f5ef] transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" />
             Edit
@@ -209,7 +209,7 @@ function DeleteConfirmModal({
         <p className="text-sm text-[#475569] mb-1">
           Are you sure you want to delete <span className="font-medium text-ink">{title}</span>?
         </p>
-        <p className="text-xs text-[#94a3b8] mb-6">
+        <p className="text-xs text-[#596e79] mb-6">
           The property will be marked for deletion and removed within 30 days.
         </p>
         <div className="flex items-center justify-end gap-3">
@@ -306,16 +306,16 @@ function PropertyModal({
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
 
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e5e7eb]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#d9e0df]">
           <div>
             <h3 className="text-base font-semibold text-ink">
               {mode === 'add' ? 'Add New Property' : 'Edit Property'}
             </h3>
-            <p className="text-xs text-[#94a3b8] mt-0.5">
+            <p className="text-xs text-[#596e79] mt-0.5">
               Provide as much detail as possible — this information helps the AI discuss the property with leads.
             </p>
           </div>
-          <button onClick={onClose} className="text-[#94a3b8] hover:text-[#475569] transition-colors ml-4 flex-shrink-0">
+          <button onClick={onClose} className="text-[#596e79] hover:text-[#475569] transition-colors ml-4 flex-shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -336,18 +336,18 @@ function PropertyModal({
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Address Line 1 <span className="text-red-500">*</span></label>
                 <input type="text" value={form.addressLine1} onChange={set('addressLine1')} placeholder="e.g. 123 Maple Street"
-                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.addressLine1 ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
+                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.addressLine1 ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`} />
                 {errors.addressLine1 && <p className="text-xs text-red-600 mt-1">{errors.addressLine1}</p>}
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">Address Line 2 <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">Address Line 2 <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <input type="text" value={form.addressLine2} onChange={set('addressLine2')} placeholder="e.g. Unit 4B"
-                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors" />
+                  className="w-full px-3 py-2 text-sm border border-[#d9e0df] rounded-lg outline-none focus:border-brand transition-colors" />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#475569] mb-1.5">Status <span className="text-red-500">*</span></label>
                 <select value={form.status} onChange={set('status')}
-                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors bg-white ${errors.status ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}>
+                  className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors bg-white ${errors.status ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`}>
                   <option value="">Select a status...</option>
                   <option value="draft">Draft — Not yet listed, still being prepared</option>
                   <option value="open">Open — Actively listed and available</option>
@@ -363,38 +363,38 @@ function PropertyModal({
             <SectionHeader number={2} title="Property Details" subtitle="Numeric details about the property." />
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">Price <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">Price <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#596e79]" />
                   <input type="number" min="0" step="1000" value={form.price} onChange={set('price')} placeholder="e.g. 450000"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.price ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.price ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`} />
                 </div>
                 {errors.price && <p className="text-xs text-red-600 mt-1">{errors.price}</p>}
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">Square Feet <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">Square Feet <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <div className="relative">
-                  <Square className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
+                  <Square className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#596e79]" />
                   <input type="number" min="0" step="1" value={form.sqft} onChange={set('sqft')} placeholder="e.g. 2100"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.sqft ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.sqft ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`} />
                 </div>
                 {errors.sqft && <p className="text-xs text-red-600 mt-1">{errors.sqft}</p>}
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">Bedrooms <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">Bedrooms <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <div className="relative">
-                  <Bed className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
+                  <Bed className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#596e79]" />
                   <input type="number" min="0" step="1" value={form.bedrooms} onChange={set('bedrooms')} placeholder="e.g. 3"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bedrooms ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bedrooms ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`} />
                 </div>
                 {errors.bedrooms && <p className="text-xs text-red-600 mt-1">{errors.bedrooms}</p>}
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">Bathrooms <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">Bathrooms <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <div className="relative">
-                  <Bath className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]" />
+                  <Bath className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#596e79]" />
                   <input type="number" min="0" step="0.5" value={form.bathrooms} onChange={set('bathrooms')} placeholder="e.g. 2.5"
-                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bathrooms ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`} />
+                    className={`w-full pl-8 pr-3 py-2 text-sm border rounded-lg outline-none transition-colors ${errors.bathrooms ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`} />
                 </div>
                 {errors.bathrooms && <p className="text-xs text-red-600 mt-1">{errors.bathrooms}</p>}
               </div>
@@ -406,15 +406,15 @@ function PropertyModal({
             <SectionHeader number={3} title="Property Description" subtitle="This is the most important field. The AI will use this to answer lead questions." />
             <div>
               <label className="block text-xs font-medium text-[#475569] mb-1.5">Description <span className="text-red-500">*</span></label>
-              <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 mb-2 flex items-start gap-2">
-                <Info className="w-3.5 h-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-800">
+              <div className="bg-stone-50 border border-stone-200 rounded-lg px-3 py-2.5 mb-2 flex items-start gap-2">
+                <Info className="w-3.5 h-3.5 text-stone-600 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-stone-800">
                   Be as detailed as possible. Include property features, amenities, selling points, neighborhood information, special conditions, pricing details, and anything that may help the AI understand and discuss this property with leads.
                 </p>
               </div>
               <textarea value={form.description} onChange={set('description')} rows={8}
                 placeholder="Example: 3-bedroom, 2.5-bath colonial in the heart of Westfield..."
-                className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.description ? 'border-red-400 bg-red-50' : 'border-[#e5e7eb] focus:border-brand'}`}
+                className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors resize-y leading-relaxed ${errors.description ? 'border-red-400 bg-red-50' : 'border-[#d9e0df] focus:border-brand'}`}
                 style={{ minHeight: '200px' }} />
               {errors.description && <p className="text-xs text-red-600 mt-1">{errors.description}</p>}
             </div>
@@ -425,9 +425,9 @@ function PropertyModal({
             <SectionHeader number={4} title="Property Source" subtitle="Where did this listing originate?" />
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">Source <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">Source <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <select value={form.source} onChange={set('source')}
-                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors bg-white">
+                  className="w-full px-3 py-2 text-sm border border-[#d9e0df] rounded-lg outline-none focus:border-brand transition-colors bg-white">
                   <option value="">Select a source...</option>
                   <option value="zillow">Zillow</option>
                   <option value="realtor">Realtor.com</option>
@@ -436,17 +436,17 @@ function PropertyModal({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1.5">External ID <span className="text-[#94a3b8] font-normal">(optional)</span></label>
+                <label className="block text-xs font-medium text-[#475569] mb-1.5">External ID <span className="text-[#596e79] font-normal">(optional)</span></label>
                 <input type="text" value={form.externalId} onChange={set('externalId')} placeholder="e.g. 12345678_zpid"
-                  className="w-full px-3 py-2 text-sm border border-[#e5e7eb] rounded-lg outline-none focus:border-brand transition-colors" />
-                <p className="text-xs text-[#94a3b8] mt-1">Optional. Zillow Listing ID, Realtor Listing ID, MLS ID, or another external identifier.</p>
+                  className="w-full px-3 py-2 text-sm border border-[#d9e0df] rounded-lg outline-none focus:border-brand transition-colors" />
+                <p className="text-xs text-[#596e79] mt-1">Optional. Zillow Listing ID, Realtor Listing ID, MLS ID, or another external identifier.</p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#e5e7eb] bg-[#f9fafb] rounded-b-2xl">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#d9e0df] bg-[#f7f5ef] rounded-b-2xl">
           <Button variant="secondary" onClick={onClose} disabled={submitting}>Cancel</Button>
           <Button variant="primary" onClick={handleSubmit} loading={submitting} icon={<Plus className="w-4 h-4" />}>
             {submitting ? (mode === 'add' ? 'Creating...' : 'Saving...') : (mode === 'add' ? 'Create Property' : 'Save Changes')}
@@ -600,7 +600,7 @@ export function PropertiesPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-ink">Properties</h2>
-            <p className="text-sm text-[#94a3b8] mt-0.5">{filtered.length} of {properties.length} properties</p>
+            <p className="text-sm text-[#596e79] mt-0.5">{filtered.length} of {properties.length} properties</p>
           </div>
           <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={openAdd}>
             Add Property
@@ -615,13 +615,13 @@ export function PropertiesPage() {
           <div className="flex items-center gap-2 flex-wrap">
             {['all', 'open', 'draft', 'archived'].map((s) => (
               <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? 'bg-ink text-white' : 'bg-white border border-[#e5e7eb] text-[#475569] hover:bg-[#f9fafb]'}`}>
+                className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors ${statusFilter === s ? 'bg-ink text-white' : 'bg-white border border-[#d9e0df] text-[#475569] hover:bg-[#f7f5ef]'}`}>
                 {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
               </button>
             ))}
-            <div className="flex items-center gap-1 ml-2 bg-[#f9fafb] border border-[#e5e7eb] rounded-lg p-1">
-              <button onClick={() => setViewMode('grid')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'grid' ? 'bg-white text-ink shadow-sm' : 'text-[#94a3b8]'}`}>Grid</button>
-              <button onClick={() => setViewMode('table')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'table' ? 'bg-white text-ink shadow-sm' : 'text-[#94a3b8]'}`}>Table</button>
+            <div className="flex items-center gap-1 ml-2 bg-[#f7f5ef] border border-[#d9e0df] rounded-lg p-1">
+              <button onClick={() => setViewMode('grid')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'grid' ? 'bg-white text-ink shadow-sm' : 'text-[#596e79]'}`}>Grid</button>
+              <button onClick={() => setViewMode('table')} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${viewMode === 'table' ? 'bg-white text-ink shadow-sm' : 'text-[#596e79]'}`}>Table</button>
             </div>
           </div>
         </div>
@@ -629,10 +629,10 @@ export function PropertiesPage() {
         {/* Sort bar (grid mode) */}
         {viewMode === 'grid' && (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-[#94a3b8] font-medium">Sort by:</span>
+            <span className="text-xs text-[#596e79] font-medium">Sort by:</span>
             {(['address', 'price', 'bedrooms', 'status'] as PropertySortKey[]).map((key) => (
               <button key={key} onClick={() => handleSort(key)}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors border ${sort.key === key ? 'bg-brand-50 text-brand-dark border-brand-200' : 'bg-white text-[#475569] border-[#e5e7eb] hover:bg-[#f9fafb]'}`}>
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors border ${sort.key === key ? 'bg-brand-50 text-brand-dark border-brand-200' : 'bg-white text-[#475569] border-[#d9e0df] hover:bg-[#f7f5ef]'}`}>
                 {key.charAt(0).toUpperCase() + key.slice(1)}
                 <span className="text-[10px]">{getSortIndicator(sort, key)}</span>
               </button>
@@ -658,7 +658,7 @@ export function PropertiesPage() {
                 const priceVal     = property.price     ?? 0
                 return (
                   <Card key={property.id} className="overflow-hidden">
-                    <div className="h-40 bg-navy-50 flex flex-col items-center justify-center gap-2 border-b border-[#e5e7eb] text-navy" aria-hidden="true">
+                    <div className="h-40 bg-navy-50 flex flex-col items-center justify-center gap-2 border-b border-[#d9e0df] text-navy" aria-hidden="true">
                       <Building2 className="w-8 h-8" strokeWidth={1.5} />
                       <span className="text-xs font-semibold uppercase tracking-[.12em] text-navy-700">{bedroomsVal} BR Property</span>
                     </div>
@@ -676,13 +676,13 @@ export function PropertiesPage() {
                         <p className="text-lg font-semibold text-brand-dark mb-3">{formatCurrency(Number(priceVal))}</p>
                       )}
                       <div className="flex items-center gap-3 text-xs text-[#475569]">
-                        {Number(bedroomsVal)  > 0 && <span className="flex items-center gap-1"><Bed  className="w-3.5 h-3.5 text-[#94a3b8]" />{bedroomsVal} bd</span>}
-                        {Number(bathroomsVal) > 0 && <span className="flex items-center gap-1"><Bath className="w-3.5 h-3.5 text-[#94a3b8]" />{bathroomsVal} ba</span>}
-                        {Number(sqftVal)      > 0 && <span className="flex items-center gap-1"><Square className="w-3.5 h-3.5 text-[#94a3b8]" />{Number(sqftVal).toLocaleString()} sqft</span>}
+                        {Number(bedroomsVal)  > 0 && <span className="flex items-center gap-1"><Bed  className="w-3.5 h-3.5 text-[#596e79]" />{bedroomsVal} bd</span>}
+                        {Number(bathroomsVal) > 0 && <span className="flex items-center gap-1"><Bath className="w-3.5 h-3.5 text-[#596e79]" />{bathroomsVal} ba</span>}
+                        {Number(sqftVal)      > 0 && <span className="flex items-center gap-1"><Square className="w-3.5 h-3.5 text-[#596e79]" />{Number(sqftVal).toLocaleString()} sqft</span>}
                       </div>
                       <div className="mt-3 pt-3 border-t border-[#f1f5f9] flex items-center justify-between">
-                        <span className="text-xs text-[#94a3b8]">{property.source}</span>
-                        <span className="text-xs text-[#94a3b8]">{formatDate(property.createdAt)}</span>
+                        <span className="text-xs text-[#596e79]">{property.source}</span>
+                        <span className="text-xs text-[#596e79]">{formatDate(property.createdAt)}</span>
                       </div>
                     </CardContent>
                   </Card>
@@ -695,8 +695,8 @@ export function PropertiesPage() {
         {/* Table view */}
         {viewMode === 'table' && (
           <Card>
-            <div className="border-t border-[#e5e7eb]">
-              <div className="hidden sm:grid grid-cols-[3fr_1fr_1fr_1fr_1fr_1fr_44px] gap-4 px-5 py-2.5 bg-[#f9fafb] border-b border-[#e5e7eb]">
+            <div className="border-t border-[#d9e0df]">
+              <div className="hidden sm:grid grid-cols-[3fr_1fr_1fr_1fr_1fr_1fr_44px] gap-4 px-5 py-2.5 bg-[#f7f5ef] border-b border-[#d9e0df]">
                 <SortableHeader label="Address"  sortKey="address"   sort={sort} onSort={handleSort} />
                 <SortableHeader label="Price"    sortKey="price"     sort={sort} onSort={handleSort} />
                 <SortableHeader label="Beds"     sortKey="bedrooms"  sort={sort} onSort={handleSort} />
@@ -708,27 +708,27 @@ export function PropertiesPage() {
 
               {propertiesLoading ? (
                 <div className="p-5 space-y-3">
-                  {Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-10 bg-[#f9fafb] rounded animate-pulse" />)}
+                  {Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-10 bg-[#f7f5ef] rounded animate-pulse" />)}
                 </div>
               ) : filtered.length === 0 ? (
                 <EmptyState icon={Building2} title="No properties found" description="Try adjusting your search or filter." />
               ) : (
-                <div className="divide-y divide-[#e5e7eb]">
+                <div className="divide-y divide-[#d9e0df]">
                   {filtered.map((property) => {
                     const address = (property as any).address ?? (property as any).addressLine1 ?? ''
                     return (
-                      <div key={property.id} className="grid grid-cols-1 sm:grid-cols-[3fr_1fr_1fr_1fr_1fr_1fr_44px] gap-4 px-5 py-3.5 hover:bg-[#f9fafb] transition-colors items-center">
+                      <div key={property.id} className="grid grid-cols-1 sm:grid-cols-[3fr_1fr_1fr_1fr_1fr_1fr_44px] gap-4 px-5 py-3.5 hover:bg-[#f7f5ef] transition-colors items-center">
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-ink truncate">
                             <HighlightedText text={address} query={search} />
                           </p>
-                          <p className="text-xs text-[#94a3b8]">{property.source}</p>
+                          <p className="text-xs text-[#596e79]">{property.source}</p>
                         </div>
                         <span className="text-sm text-ink font-medium">{property.price ? formatCurrency(Number(property.price)) : '—'}</span>
                         <span className="text-sm text-[#475569]">{property.bedrooms  != null ? `${property.bedrooms} bd`  : '—'}</span>
                         <span className="text-sm text-[#475569]">{property.bathrooms != null ? `${property.bathrooms} ba` : '—'}</span>
                         <PropertyStatusBadge status={property.status} />
-                        <span className="text-xs text-[#94a3b8]">{formatDate(property.createdAt)}</span>
+                        <span className="text-xs text-[#596e79]">{formatDate(property.createdAt)}</span>
                         <PropertyMenu onEdit={() => openEdit(property)} onDelete={() => setDeleteTarget(property)} />
                       </div>
                     )

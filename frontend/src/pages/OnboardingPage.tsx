@@ -468,7 +468,7 @@ export function OnboardingPage() {
                   )}
                   {label}
                   {value === 'phone' && (
-                    <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+                    <span className="ml-auto rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">
                       Coming soon
                     </span>
                   )}
@@ -580,10 +580,19 @@ export function OnboardingPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="flex min-h-screen items-center justify-center bg-paper px-4 py-12">
-      <div className="w-full max-w-lg">
-        <div className="rounded-xl bg-white p-8 shadow-xl ring-1 ring-slate-100">
+    <div className="flex min-h-screen items-center justify-center bg-paper px-4 py-8 sm:py-12">
+      <div className="grid w-full max-w-4xl gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="rounded-xl border border-border bg-brand-50 p-5">
+          <h1 className="mb-4 text-2xl font-semibold text-ink">Workspace setup</h1>
           <ProgressBar step={step} total={TOTAL_STEPS} />
+          <ol className="hidden space-y-2 lg:block">
+            {['Email provider', 'Profile', 'Lead sources', 'Contact method', 'Team size', 'Biggest challenge'].map((label, index) => (
+              <li key={label} aria-current={index === step ? 'step' : undefined}
+                className={index === step ? 'rounded-md bg-brand-100 px-3 py-2 text-sm font-semibold text-ink' : 'px-3 py-2 text-sm text-brand-dark'}>{label}</li>
+            ))}
+          </ol>
+        </aside>
+        <div className="rounded-xl border border-border bg-white p-5 sm:p-8">
 
           {step === 0 && renderMailboxStep()}
           {step === 1 && renderProfileStep()}
@@ -630,8 +639,8 @@ export function OnboardingPage() {
           </div>
         </div>
 
-        <p className="mt-4 text-center text-xs text-slate-400">
-          You can update these settings anytime in your account settings.
+        <p className="text-center text-xs text-brand-dark lg:col-start-2">
+          You can update these choices in Settings.
         </p>
       </div>
     </div>

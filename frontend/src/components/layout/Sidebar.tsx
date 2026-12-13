@@ -38,20 +38,21 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 w-64 bg-ink border-r border-navy-line flex flex-col transition-transform duration-200 ease-in-out',
+        'atlas-sidebar fixed inset-y-0 left-0 z-30 w-60 border-r flex flex-col transition-transform duration-200 ease-in-out',
         'lg:relative lg:translate-x-0 lg:z-auto',
         open ? 'translate-x-0' : '-translate-x-full'
       )}
     >
       {/* Logo */}
-      <div className="flex items-center justify-between h-16 px-5 border-b border-navy-line flex-shrink-0">
+      <div className="flex items-center justify-between h-[4.5rem] px-5 border-b border-border flex-shrink-0">
         <div className="flex items-center gap-2">
           <KeystoneMark className="h-8 w-8 ring-1 ring-inset ring-white/20 rounded-lg" />
-          <span className="font-semibold text-white text-sm tracking-tight">Keystone CRM</span>
+          <span className="atlas-wordmark text-ink">Keystone CRM</span>
         </div>
         <button
           onClick={onClose}
-          className="lg:hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10"
+          aria-label="Close navigation"
+          className="lg:hidden p-1 rounded-md text-brand-dark hover:bg-brand-100"
         >
           <X className="w-4 h-4" />
         </button>
@@ -71,8 +72,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               cn(
                 'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-white/10 text-white'
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'atlas-nav-active'
+                  : 'text-brand-dark hover:bg-brand-50'
               )
             }
           >
@@ -92,8 +93,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               cn(
                 'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-white/10 text-white'
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'atlas-nav-active'
+                  : 'text-brand-dark hover:bg-brand-50'
               )
             }
           >
@@ -104,18 +105,18 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       </nav>
 
       {/* User footer */}
-      <div className="px-3 py-3 border-t border-navy-line flex-shrink-0">
-        <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/5 cursor-pointer group">
+      <div className="px-3 py-3 border-t border-border flex-shrink-0">
+        <div className="flex items-center gap-3 px-2 py-2">
           <div className="w-7 h-7 rounded-full bg-navy-50 flex items-center justify-center flex-shrink-0">
             <span className="text-navy-700 text-xs font-semibold">{initials}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-white truncate">{user?.name}</p>
-            <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
+            <p className="text-xs font-medium text-ink truncate">{user?.name}</p>
+            <p className="text-[11px] text-brand-dark truncate">{user?.email}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="text-[11px] text-slate-400 hover:text-red-300 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-xs text-brand-dark hover:text-red-700"
           >
             Logout
           </button>

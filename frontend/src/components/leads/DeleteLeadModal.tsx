@@ -13,7 +13,7 @@ export function DeleteLeadModal({ name, onConfirm, onCancel, loading }: {
         <p className="text-sm text-[#475569] mb-1">
           Are you sure you want to delete <span className="font-medium text-ink">{name}</span>?
         </p>
-        <p className="text-xs text-[#94a3b8] mb-6">
+        <p className="text-xs text-[#596e79] mb-6">
           The lead will be marked for deletion and removed within 30 days.
         </p>
         <div className="flex items-center justify-end gap-3">

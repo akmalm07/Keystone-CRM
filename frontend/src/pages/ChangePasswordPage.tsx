@@ -65,7 +65,7 @@ export function ChangePasswordPage() {
   // ── Success state ──────────────────────────────────────────────────────────
   if (status === 'success') {
     return (
-      <div className="min-h-screen bg-[#f9fafb] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[#f7f5ef] flex items-center justify-center px-4">
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8 w-full max-w-md text-center">
           <div className="w-14 h-14 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-7 h-7 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -90,7 +90,7 @@ export function ChangePasswordPage() {
   // ── Invalid link state ─────────────────────────────────────────────────────
   if (!isValidLink) {
     return (
-      <div className="min-h-screen bg-[#f9fafb] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[#f7f5ef] flex items-center justify-center px-4">
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8 w-full max-w-md text-center">
           <div className="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-7 h-7 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -114,7 +114,7 @@ export function ChangePasswordPage() {
 
   // ── Form state ─────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#f9fafb] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-[#f7f5ef] flex items-center justify-center px-4">
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8 w-full max-w-md">
         {/* Header */}
         <div className="text-center mb-8">
